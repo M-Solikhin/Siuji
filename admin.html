@@ -48,6 +48,9 @@
         <div id="loginError" class="alert alert-danger mt-3 py-2 small mb-0" style="display:none">
           ❌ Password salah. Coba lagi.
         </div>
+        <div class="text-center mt-3">
+          <a href="#" class="small text-muted" onclick="openForgotPwdModal();return false;">Lupa password?</a>
+        </div>
       </div>
     </div>
     <p class="text-center text-muted small mt-3">
@@ -520,6 +523,15 @@ function doPost(e) {
 const DEFAULT_ADMIN_PWD = 'admin2024';
 const LS_PREFIX = 'kalk15_testing_';
 
+// Webhook fallback untuk login/lupa-password admin — dipakai HANYA jika browser ini
+// belum pernah menyimpan URL webhook sendiri (device baru). Ini sama persis dengan
+// URL yang sudah ter-embed di setiap link ujian mahasiswa, jadi bukan data rahasia.
+const ADMIN_WEBHOOK_FALLBACK =
+  'https://script.google.com/a/macros/um.ac.id/s/AKfycbwpoKvYLU8EqyFQ0SVpWy2m6ElRhfAhgj3Y_zPBSyKkse1bnEi4TZH96MeKoZsar6ei/exec';
+function getAdminWebhookUrl() {
+  return (localStorage.getItem(LS_PREFIX + 'webhook_url') || '').trim() || ADMIN_WEBHOOK_FALLBACK;
+}
+
 // ── Hierarki MK → Sub-bab ─────────────────────────────────────────────────
 // Tambah MK baru: tambah blok baru di MK_INFO
 // Tambah sub-bab: tambah entry di subbab MK yang sesuai
@@ -572,6 +584,183 @@ function getAdminPwd() {
   return localStorage.getItem(LS_PREFIX + 'admin_pwd') || DEFAULT_ADMIN_PWD;
 }
 
+/* ===== LUPA PASSWORD — verifikasi identitas & password tersimpan di SERVER ===== */
+// Data identitas (Nama/NIP/Email/No. HP) dan password admin TIDAK lagi disimpan di
+// kode halaman ini — semua dicek via Apps Script (lihat handler 'admin_forgot_verify',
+// 'admin_set_password', 'admin_change_password', 'admin_check_login' di appscript.gs).
+// Ini mencegah siapapun membaca data verifikasi lewat "View Source".
+let _fpToken = null;            // token sekali-pakai dari server setelah verifikasi sukses
+let _fpServerPassword = null;   // password lama yang dikembalikan server
+let _fpResolvedServerUrl = '';  // URL webhook yang dipakai saat verifikasi
+
+function openForgotPwdModal() {
+  if (document.getElementById('forgot-pwd-modal')) return;
+  const html = `
+    <div id="forgot-pwd-modal" style="position:fixed;inset:0;background:rgba(0,0,0,.5);
+      z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem">
+      <div style="background:#fff;border-radius:12px;padding:1.5rem;width:100%;max-width:420px;box-shadow:0 8px 32px rgba(0,0,0,.2)">
+        <h6 class="fw-bold mb-1">🔑 Lupa Password Admin</h6>
+        <p class="small text-muted mb-3">Isi data verifikasi berikut untuk melihat password Anda saat ini.</p>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Nama Lengkap</label>
+          <input type="text" id="fp-nama" class="form-control form-control-sm" placeholder="Nama lengkap" autocomplete="off">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">NIP</label>
+          <input type="text" id="fp-nip" class="form-control form-control-sm" placeholder="NIP" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Email</label>
+          <input type="email" id="fp-email" class="form-control form-control-sm" placeholder="Email" autocomplete="off">
+        </div>
+        <div class="mb-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <label class="form-label small fw-semibold mb-1">No. HP</label>
+            <a href="#" class="small text-muted" onclick="_fpToggleServerUrl();return false;">URL server lain?</a>
+          </div>
+          <input type="text" id="fp-hp" class="form-control form-control-sm" placeholder="No. HP" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="mb-2" id="fp-server-url-wrap" style="display:none">
+          <label class="form-label small fw-semibold mb-1">URL Webhook Server</label>
+          <input type="url" id="fp-server-url" class="form-control form-control-sm" placeholder="https://script.google.com/.../exec">
+        </div>
+        <div id="fp-error" class="text-danger small mb-2" style="display:none"></div>
+        <div id="fp-result" style="display:none"></div>
+        <div id="fp-actions" class="d-flex gap-2 justify-content-end mt-3">
+          <button class="btn btn-secondary btn-sm" onclick="closeForgotPwdModal()">Tutup</button>
+          <button class="btn btn-primary btn-sm" id="fp-verify-btn" onclick="verifyForgotPwd()">Verifikasi</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+  document.getElementById('fp-nama').focus();
+}
+
+function closeForgotPwdModal() {
+  const m = document.getElementById('forgot-pwd-modal');
+  if (m) m.remove();
+  _fpToken = null; _fpServerPassword = null; _fpResolvedServerUrl = '';
+}
+
+function _fpToggleServerUrl() {
+  const wrap = document.getElementById('fp-server-url-wrap');
+  const inp  = document.getElementById('fp-server-url');
+  if (!wrap) return;
+  const show = wrap.style.display === 'none';
+  wrap.style.display = show ? 'block' : 'none';
+  if (show && inp && !inp.value) inp.value = getAdminWebhookUrl();
+}
+
+async function verifyForgotPwd() {
+  const nama  = document.getElementById('fp-nama').value;
+  const nip   = document.getElementById('fp-nip').value;
+  const email = document.getElementById('fp-email').value;
+  const hp    = document.getElementById('fp-hp').value;
+  const errEl = document.getElementById('fp-error');
+  const resEl = document.getElementById('fp-result');
+  const btn   = document.getElementById('fp-verify-btn');
+  errEl.style.display = 'none';
+  resEl.style.display = 'none';
+
+  const urlEl = document.getElementById('fp-server-url');
+  const serverUrl = (urlEl && urlEl.value.trim()) || getAdminWebhookUrl();
+  if (!serverUrl) {
+    errEl.textContent = '❌ URL webhook server belum diketahui. Isi field "URL server lain?" di atas.';
+    errEl.style.display = 'block';
+    return;
+  }
+  _fpResolvedServerUrl = serverUrl;
+
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Memeriksa...'; }
+  try {
+    const res = await fetch(serverUrl, {
+      method: 'POST', mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ type: 'admin_forgot_verify', nama, nip, email, hp })
+    });
+    const data = await res.json();
+
+    if (data && data.ok) {
+      _fpToken = data.token || null;
+      _fpServerPassword = data.password || '';
+      resEl.innerHTML =
+        '<div class="alert alert-success py-2 px-3 small mb-2">✅ Verifikasi berhasil!</div>' +
+        '<div class="mb-2">' +
+          '<label class="form-label small fw-semibold mb-1">Password Anda saat ini</label>' +
+          '<div class="input-group input-group-sm">' +
+            '<input type="text" class="form-control" id="fp-oldpwd-display" readonly value="' +
+              _fpServerPassword.replace(/&/g,'&amp;').replace(/"/g,'&quot;') + '">' +
+            '<button class="btn btn-outline-secondary" type="button" onclick="_fpCopyOldPwd()">📋</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mb-1">' +
+          '<label class="form-label small fw-semibold mb-1">Ganti ke password baru (opsional, min. 6 karakter)</label>' +
+          '<input type="text" id="fp-newpwd" class="form-control form-control-sm" placeholder="Kosongkan jika ingin tetap pakai password lama">' +
+        '</div>';
+      resEl.style.display = 'block';
+      if (btn) btn.style.display = 'none';
+      document.getElementById('fp-actions').insertAdjacentHTML('afterbegin',
+        '<button class="btn btn-outline-primary btn-sm" onclick="_fpUseOldPwd()">Gunakan Password Lama</button>' +
+        '<button class="btn btn-success btn-sm" onclick="_fpApplyNewPwd()">💾 Simpan Password Baru</button>');
+      return;
+    }
+
+    if (data && data.stage === 'locked') {
+      const mnt = Math.ceil((data.retry_after_sec || 0) / 60);
+      errEl.textContent = '⛔ Terlalu banyak percobaan gagal. Coba lagi dalam ±' + mnt + ' menit.';
+    } else if (data && data.stage === 'hp') {
+      errEl.innerHTML = '❌ Nomor HP tidak sesuai.<br><span class="text-muted">💡 Hint: wife</span>';
+    } else {
+      errEl.textContent = '❌ Data verifikasi tidak sesuai. Periksa kembali Nama, NIP, dan Email.';
+    }
+    errEl.style.display = 'block';
+  } catch (e) {
+    errEl.textContent = '❌ Tidak dapat menghubungi server (' + e.message + '). Periksa koneksi atau URL webhook di atas.';
+    errEl.style.display = 'block';
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Verifikasi'; }
+  }
+}
+
+function _fpCopyOldPwd() {
+  const el = document.getElementById('fp-oldpwd-display');
+  if (el) navigator.clipboard.writeText(el.value).catch(() => {});
+}
+
+function _fpUseOldPwd() {
+  if (_fpServerPassword) localStorage.setItem(LS_PREFIX + 'admin_pwd', _fpServerPassword);
+  closeForgotPwdModal();
+  showToast('✅ Silakan login dengan password lama Anda.');
+}
+
+async function _fpApplyNewPwd() {
+  const p = document.getElementById('fp-newpwd').value;
+  if (!p) { _fpUseOldPwd(); return; }
+  if (p.length < 6) { alert('Password terlalu pendek (minimal 6 karakter).'); return; }
+  if (!_fpToken || !_fpResolvedServerUrl) {
+    alert('Sesi verifikasi sudah tidak berlaku. Tutup dan ulangi proses Lupa Password.');
+    return;
+  }
+  try {
+    const res = await fetch(_fpResolvedServerUrl, {
+      method: 'POST', mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ type: 'admin_set_password', token: _fpToken, new_password: p })
+    });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      alert('Gagal menyimpan password baru ke server (' + (data && data.reason || 'tidak diketahui') +
+            '). Tutup dan ulangi proses verifikasi.');
+      return;
+    }
+    localStorage.setItem(LS_PREFIX + 'admin_pwd', p);
+    closeForgotPwdModal();
+    showToast('✅ Password berhasil diubah! Silakan login dengan password baru.');
+  } catch (e) {
+    alert('Tidak dapat menghubungi server: ' + e.message);
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   loadGhSettingsFromStorage();
   document.getElementById('adminPwdInput').addEventListener('keydown', e => {
@@ -582,29 +771,59 @@ document.addEventListener('DOMContentLoaded', () => {
   if (saved) document.getElementById('webhookUrl') && (document.getElementById('webhookUrl').value = saved);
 });
 
-function doLogin() {
+function _enterDashboard() {
+  document.getElementById('loginWrapper').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  renderMKPanel();
+  renderLinkManager();
+  loadGhSettingsFromStorage();
+  toggleTimeField('start');
+  toggleTimeField('exp');
+  // Event delegation: refresh waktu saat sub-bab dipilih
+  document.getElementById('dashboard').addEventListener('change', function(e) {
+    if (e.target && e.target.classList.contains('sb-check')) {
+      refreshTimeDefaults();
+    }
+  }, { once: false });
+  // Load webhook URL after dashboard render
+  const wh = localStorage.getItem(LS_PREFIX + 'webhook_url') || '';
+  document.getElementById('webhookUrl').value = wh;
+}
+
+async function doLogin() {
   const val = document.getElementById('adminPwdInput').value;
+
+  // 1) Cek cepat secara lokal dulu (bisa dipakai offline)
   if (val === getAdminPwd()) {
-    document.getElementById('loginWrapper').style.display = 'none';
-    document.getElementById('dashboard').style.display = 'block';
-    renderMKPanel();
-    renderLinkManager();
-    loadGhSettingsFromStorage();
-    toggleTimeField('start');
-    toggleTimeField('exp');
-    // Event delegation: refresh waktu saat sub-bab dipilih
-    document.getElementById('dashboard').addEventListener('change', function(e) {
-      if (e.target && e.target.classList.contains('sb-check')) {
-        refreshTimeDefaults();
-      }
-    }, { once: false });
-    // Load webhook URL after dashboard render
-    const wh = localStorage.getItem(LS_PREFIX + 'webhook_url') || '';
-    document.getElementById('webhookUrl').value = wh;
-  } else {
-    document.getElementById('loginError').style.display = 'block';
-    document.getElementById('adminPwdInput').select();
+    _enterDashboard();
+    return;
   }
+
+  // 2) Fallback: mungkin password sudah diubah lewat Lupa Password di device lain
+  //    yang belum tersinkron ke localStorage browser ini → cek ke server.
+  const btn = document.getElementById('adminPwdInput');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(getAdminWebhookUrl(), {
+      method: 'POST', mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ type: 'admin_check_login', password: val })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      // Sinkronkan ke localStorage supaya login berikutnya cepat tanpa network
+      localStorage.setItem(LS_PREFIX + 'admin_pwd', val);
+      _enterDashboard();
+      return;
+    }
+  } catch (e) {
+    // Diamkan — jika server tidak bisa dihubungi, tetap tampilkan pesan password salah di bawah
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+
+  document.getElementById('loginError').style.display = 'block';
+  document.getElementById('adminPwdInput').select();
 }
 
 function doLogout() {
@@ -615,12 +834,28 @@ function doLogout() {
   document.getElementById('linkCard').style.display = 'none';
 }
 
-function changeAdminPwd() {
+async function changeAdminPwd() {
   const p = prompt('Password admin baru (minimal 6 karakter):');
   if (p === null) return;
   if (p.length < 6) { alert('Password terlalu pendek (minimal 6 karakter).'); return; }
+  const oldPwd = getAdminPwd();
   localStorage.setItem(LS_PREFIX + 'admin_pwd', p);
   showToast('✅ Password berhasil diubah!');
+
+  // Sinkronkan juga ke server supaya "Lupa Password" dari device lain tetap akurat
+  try {
+    const res = await fetch(getAdminWebhookUrl(), {
+      method: 'POST', mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ type: 'admin_change_password', old_password: oldPwd, new_password: p })
+    });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      console.warn('Gagal sinkron password baru ke server:', data && data.reason);
+    }
+  } catch (e) {
+    console.warn('Gagal menghubungi server untuk sinkron password:', e.message);
+  }
 }
 
 /* ===== PANEL TERPADU MK → SUB-BAB ===== */
