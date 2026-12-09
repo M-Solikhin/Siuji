@@ -465,6 +465,7 @@ function doPost(e) {
           <th>Sub-bab (soal)</th>
           <th>Dibuat</th>
           <th style="width:6rem">Status</th>
+          <th style="width:8rem">Diblokir Pada</th>
           <th style="width:14rem">Aksi</th>
         </tr>
       </thead>
@@ -1153,6 +1154,9 @@ function renderLinkManager() {
     const badge = lk.blocked
       ? '<span class="badge bg-danger">🔴 Blokir</span>'
       : '<span class="badge bg-success">🟢 Aktif</span>';
+    const blockedAtStr = lk.blockedAt
+      ? new Date(lk.blockedAt).toLocaleString('id-ID', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
+      : '—';
     const blockBtn = lk.blocked
       ? `<button class="btn btn-xs btn-outline-success" onclick="toggleBlockLink('${lk.id}')" title="Aktifkan kembali">✓ Aktifkan</button>`
       : `<button class="btn btn-xs btn-outline-danger"  onclick="toggleBlockLink('${lk.id}')" title="Blokir link">🔒 Blokir</button>`;
@@ -1163,6 +1167,7 @@ function renderLinkManager() {
       <td class="small">${sbLabel}</td>
       <td class="small text-muted">${tgl}</td>
       <td>${badge}</td>
+      <td class="small text-muted">${blockedAtStr}</td>
       <td>
         <div class="d-flex gap-1 align-items-center flex-wrap">
           <button class="btn btn-xs btn-outline-primary" onclick="copyLinkHistory('${lk.id}')" title="Salin link teks">📋 Salin Link</button>
@@ -1216,6 +1221,9 @@ async function toggleBlockLink(id) {
   const result = await pushBlockListToGitHub();
 
   if (result === true) {
+    // Catat waktu saat benar-benar berhasil diblokir (bukan sekadar diklik)
+    if (lk.blocked) lk.blockedAt = Date.now();
+    setLinkHistory(hist);
     // Sukses: render dulu baru set status (agar elemen sudah ada di DOM)
     renderLinkManager();
     _lmStatus(id, lk.blocked ? '✅ Diblokir di GitHub' : '✅ Diaktifkan di GitHub', 'success');
