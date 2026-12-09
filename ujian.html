@@ -853,7 +853,8 @@ const POP_POOL_15_3_25 = [
 // Tambahkan UUID ujian ke daftar ini untuk menonaktifkan link secara permanen.
 // UUID didapat dari field 'id' di config link (admin.html → Generate Link).
 const BLOCKED_EXAM_IDS = [
-  '7682b6d2-46d5-4e2e-848f-88c5b97e8951'
+  '19797300-03af-48e3-a916-804d409f8d73',
+  'c4aa40b1-8603-4c20-93fb-d4b812a46a1c'
 ];
 
 // ── Lookup tabel pool per sub-bab (semua pool sudah dideklarasikan di atas) ──
@@ -2407,6 +2408,7 @@ async function startExam() {
     if (Array.isArray(pcp.violations)) examState.violations = pcp.violations;
     examState.deviceSwitches = (pcp.device_switches || 0) + 1;
     examState.deviceIds      = (pcp.device_ids      || []).concat([getDeviceId()]);
+    hapusSesi();  // hapus sesi localStorage stale milik device ini agar popup resume tidak timpa progress hasil Ambil Alih
   } else if (_serverProgress) {
     var sp = _serverProgress;
     // Device kembali setelah diambil alih: ini juga satu Ambil Alih
