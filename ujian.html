@@ -2102,7 +2102,7 @@ async function claimExamSlot(nim, examId, dur, webhookUrl, force) {
   if (!webhookUrl || !examId) return { claimed: false, reason: 'server_config', debug: 'webhookUrl atau examId kosong di config link' };
   try {
     const ctrl  = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15000);
+    const timer = setTimeout(() => ctrl.abort(), 30000);
     let res;
     try {
       res = await fetch(webhookUrl, {
@@ -2134,7 +2134,7 @@ async function claimExamSlot(nim, examId, dur, webhookUrl, force) {
       return { claimed: false, reason: 'server_unavailable', debug: 'Respons server bukan JSON (kemungkinan error script / redirect login): ' + (bodyText||'').slice(0,200) };
     }
   } catch(e) {
-    const kind = (e && e.name === 'AbortError') ? 'timeout (>15 detik)' : ((e && e.name) || 'unknown') + ': ' + (e && e.message);
+    const kind = (e && e.name === 'AbortError') ? 'timeout (>30 detik)' : ((e && e.name) || 'unknown') + ': ' + (e && e.message);
     console.warn('[SIUJI] Claim gagal, lanjut:', kind);
     return { claimed: false, reason: 'server_unavailable', debug: kind };
   }
