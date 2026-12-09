@@ -1253,8 +1253,21 @@ async function pushBlockListToGitHub() {
     if (!getRes.ok) return false;
     const getJson = await getRes.json();
     const sha     = getJson.sha;
+
+    // GitHub Contents API hanya mengirim 'content' untuk file <= 1 MB.
+    // ujian.html sudah melewati batas itu (content kosong, encoding:'none'),
+    // jadi ambil isi file lewat Git Data Blobs API (mendukung sampai 100 MB).
+    let b64Content = getJson.content;
+    if (!b64Content || getJson.encoding === 'none') {
+      const blobRes = await fetch(`https://api.github.com/repos/${repo}/git/blobs/${sha}`, { headers: hdrs });
+      if (!blobRes.ok) return false;
+      const blobJson = await blobRes.json();
+      b64Content = blobJson.content;
+      if (!b64Content) return false;
+    }
+
     // Decode base64 → UTF-8 menggunakan TextDecoder (mendukung emoji dan karakter non-Latin)
-    const _bytes  = Uint8Array.from(atob(getJson.content.replace(/\n/g, '')),
+    const _bytes  = Uint8Array.from(atob(b64Content.replace(/\n/g, '')),
                       function(c) { return c.charCodeAt(0); });
     const raw     = new TextDecoder('utf-8').decode(_bytes);
 
