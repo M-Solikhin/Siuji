@@ -510,11 +510,11 @@ const DELTA_POOL_PBM11 = [
 ];
 const FORMULA_POOL_PBM11_C = [
   { key:"an45K", latex:"a_n = 45\\!000\\,(1{,}005)^n - 40\\!000" },
-  { key:"bn10K", latex:"b_n = \\dfrac{10\\!000}{3} - \\dfrac{8\\!500}{3}(1{,}015)^n" },
+  { key:"bn10K", latex:"a_n = \\dfrac{10\\!000}{3} - \\dfrac{8\\!500}{3}(1{,}015)^n" },
   { key:"an_w1", latex:"a_n = 45\\!000\\,(1{,}005)^n + 40\\!000" },
-  { key:"bn_w1", latex:"b_n = \\dfrac{8\\!500}{3}(1{,}015)^n - \\dfrac{10\\!000}{3}" },
+  { key:"bn_w1", latex:"a_n = \\dfrac{8\\!500}{3}(1{,}015)^n - \\dfrac{10\\!000}{3}" },
   { key:"an_w2", latex:"a_n = 40\\!000 - 45\\!000\\,(1{,}005)^n" },
-  { key:"bn_w2", latex:"b_n = \\dfrac{10\\!000}{3}(1{,}015)^n + \\dfrac{8\\!500}{3}" }
+  { key:"bn_w2", latex:"a_n = \\dfrac{10\\!000}{3}(1{,}015)^n + \\dfrac{8\\!500}{3}" }
 ];
 SOAL_BANK['PBM.1.1'] = [
   { id:"1a", q:"Diberikan barisan rekursif \\(a_{n+1}=3a_n\\), \\(a_0=1\\). Berapakah nilai \\(a_4\\)?", kunci:"81" },
@@ -535,7 +535,7 @@ SOAL_BANK['PBM.1.1'] = [
   { id:"4d", q:"Diberikan \\(\\Delta t_n=1{,}5(100-t_n)\\), \\(t_0=200\\). Berapakah nilai \\(t_1\\)?", kunci:"50" },
   { id:"7f", q:"Tabungan awal \\$5000, bunga \\(0{,}5\\%\\)/bulan, setoran \\$200/bulan. Manakah rumus \\(a_n\\)?", kunci:"an45K", fixedOptions:FORMULA_POOL_PBM11_C },
   { id:"7n", q:"Tabungan awal \\$5000, bunga \\(0{,}5\\%\\)/bulan, setoran \\$200/bulan. Berapakah saldo setelah 12 bulan?", kunci:"7775.50" },
-  { id:"8f", q:"Hutang kartu kredit \\$500, bunga \\(1{,}5\\%\\)/bulan, bayar \\$50/bulan. Manakah rumus \\(b_n\\)?", kunci:"bn10K", fixedOptions:FORMULA_POOL_PBM11_C },
+  { id:"8f", q:"Hutang kartu kredit \\$500, bunga \\(1{,}5\\%\\)/bulan, bayar \\$50/bulan. Manakah rumus eksplisit \\(a_n\\) (saldo hutang setelah \\(n\\) bulan) yang tepat?", kunci:"bn10K", fixedOptions:FORMULA_POOL_PBM11_C },
   { id:"8n", q:"Hutang kartu kredit \\$500, bunga \\(1{,}5\\%\\)/bulan, bayar \\$50/bulan. Setelah berapa bulan lunas?", kunci:"11bln" },
   { id:"9",  q:"Hipotek \\$200.000, bunga \\(0{,}5\\%\\)/bulan, 30 tahun. Berapakah cicilan bulanan \\(p\\)?", kunci:"1199.10" },
   { id:"10", q:"Anuitas \\$50.000, bunga \\(1\\%\\)/bulan, penarikan \\$1000/bulan. Setelah berapa bulan habis?", kunci:"69.66" },
@@ -572,7 +572,7 @@ const FORMULA_POOL_PBM12 = [
   { key:"obat_luruh",  latex:"a_{n+1}=0{,}8\\,a_n" },
   { key:"dosis150",    latex:"a_n=750+50\\,(0{,}8)^n" },
   { key:"jarak",       latex:"a_n=1{,}625\\,n^2-2{,}725\\,n+4{,}1" },
-  { key:"pendingin",   latex:"T_n=25-20\\,(0{,}88)^n" },
+  { key:"pendingin",   latex:"a_n=25-20\\,(0{,}88)^n" },
   { key:"cipro_sin",   latex:"a_n=500\\left(\\tfrac{2}{3}\\right)^{n}" }
 ];
 SOAL_BANK['PBM.1.2'] = [
@@ -597,7 +597,7 @@ SOAL_BANK['PBM.1.2'] = [
   // ── Soal 9: Jarak pengereman ──────────────────────────────────────────
   { id:"9f", q:"Data berikut menunjukkan kecepatan mobil (dalam kelipatan 5 mph, diwakili oleh \\(n\\)) dan jarak \\(a_n\\) (dalam ft) yang diperlukan untuk menghentikannya setelah rem diinjak:<div style='overflow-x:auto;margin:8px 0'><table style='border-collapse:collapse;border:1px solid #999;font-size:0.95em'><tr style='background:#f0f0f0'><th style='padding:2px 8px;border-bottom:1px solid #999'>n</th><th style='padding:2px 8px;border-bottom:1px solid #999'>Kecepatan (mph)</th><th style='padding:2px 8px;border-bottom:1px solid #999'>Jarak berhenti a_n (ft)</th></tr><tr><td style='padding:2px 8px;text-align:center'>1</td><td style='padding:2px 8px;text-align:center'>5</td><td style='padding:2px 8px;text-align:center'>3</td></tr><tr><td style='padding:2px 8px;text-align:center'>2</td><td style='padding:2px 8px;text-align:center'>10</td><td style='padding:2px 8px;text-align:center'>6</td></tr><tr><td style='padding:2px 8px;text-align:center'>3</td><td style='padding:2px 8px;text-align:center'>15</td><td style='padding:2px 8px;text-align:center'>11</td></tr><tr><td style='padding:2px 8px;text-align:center'>4</td><td style='padding:2px 8px;text-align:center'>20</td><td style='padding:2px 8px;text-align:center'>21</td></tr><tr><td style='padding:2px 8px;text-align:center'>5</td><td style='padding:2px 8px;text-align:center'>25</td><td style='padding:2px 8px;text-align:center'>32</td></tr><tr><td style='padding:2px 8px;text-align:center'>6</td><td style='padding:2px 8px;text-align:center'>30</td><td style='padding:2px 8px;text-align:center'>47</td></tr><tr><td style='padding:2px 8px;text-align:center'>7</td><td style='padding:2px 8px;text-align:center'>35</td><td style='padding:2px 8px;text-align:center'>65</td></tr><tr><td style='padding:2px 8px;text-align:center'>8</td><td style='padding:2px 8px;text-align:center'>40</td><td style='padding:2px 8px;text-align:center'>87</td></tr><tr><td style='padding:2px 8px;text-align:center'>9</td><td style='padding:2px 8px;text-align:center'>45</td><td style='padding:2px 8px;text-align:center'>112</td></tr><tr><td style='padding:2px 8px;text-align:center'>10</td><td style='padding:2px 8px;text-align:center'>50</td><td style='padding:2px 8px;text-align:center'>140</td></tr><tr><td style='padding:2px 8px;text-align:center'>11</td><td style='padding:2px 8px;text-align:center'>55</td><td style='padding:2px 8px;text-align:center'>171</td></tr><tr><td style='padding:2px 8px;text-align:center'>12</td><td style='padding:2px 8px;text-align:center'>60</td><td style='padding:2px 8px;text-align:center'>204</td></tr><tr><td style='padding:2px 8px;text-align:center'>13</td><td style='padding:2px 8px;text-align:center'>65</td><td style='padding:2px 8px;text-align:center'>241</td></tr><tr><td style='padding:2px 8px;text-align:center'>14</td><td style='padding:2px 8px;text-align:center'>70</td><td style='padding:2px 8px;text-align:center'>282</td></tr><tr><td style='padding:2px 8px;text-align:center'>15</td><td style='padding:2px 8px;text-align:center'>75</td><td style='padding:2px 8px;text-align:center'>325</td></tr><tr><td style='padding:2px 8px;text-align:center'>16</td><td style='padding:2px 8px;text-align:center'>80</td><td style='padding:2px 8px;text-align:center'>376</td></tr></table></div>Tentukan rumus \\(a_n\\) berdasarkan pola data tabel di atas.", kunci:"jarak", fixedOptions:FORMULA_POOL_PBM12 },
   // ── Soal 10: Hukum Newton pendinginan ────────────────────────────────
-  { id:"10f", q:"Model pendinginan kaleng soda: suhu ruangan \\(25^\\circ\\)C, \\(T_0=5^\\circ\\)C. Manakah rumus \\(T_n\\) yang tepat?", kunci:"pendingin", fixedOptions:FORMULA_POOL_PBM12 },
+  { id:"10f", q:"Model pendinginan kaleng soda: suhu ruangan \\(25^\\circ\\)C, suhu awal \\(5^\\circ\\)C. Manakah rumus eksplisit \\(a_n\\) (suhu setelah \\(n\\) langkah waktu) yang tepat?", kunci:"pendingin", fixedOptions:FORMULA_POOL_PBM12 },
   { id:"10n", q:"Model pendinginan: \\(T_{n+1}=T_n+0{,}12(25-T_n)\\), \\(T_0=5^\\circ\\text{C}\\). Hitunglah \\(T_3\\).", kunci:"11.37" },
   // ── Soal 11: Cipro (antibiotik) ───────────────────────────────────────
   { id:"11a", q:"Cipro dosis tunggal \\(500\\) mg, ginjal menyaring \\(\\frac{1}{3}\\) per hari. Manakah rumus \\(a_n\\) (sisa Cipro setelah \\(n\\) hari)?", kunci:"cipro_sin", fixedOptions:FORMULA_POOL_PBM12 },
@@ -626,11 +626,11 @@ const ANSWER_POOL_PBM13 = [
 const FORMULA_POOL_PBM13 = [
   { key:"fp_cc",   latex:"a_{n+1}=1{,}015\\,a_n-50" },
   { key:"fp_mtg",  latex:"a_{n+1}=1{,}005\\,a_n-p" },
-  { key:"fp_rb1",  latex:"r_{n+1}=r_n(2-0{,}001\\,n)" },
-  { key:"fp_rb1_v2", latex:"r_{n+1}=r_n+k\\,r_n(1000-r_n)" },
-  { key:"fp_rb2",  latex:"r_{n+1}=r_n\\bigl[1+k(2000-n)\\bigr]" },
-  { key:"fp_rb2_v2", latex:"r_{n+1}=r_n+k\\,r_n(2000-r_n)" },
-  { key:"fp_eb",   latex:"i_{n+1}=i_n\\bigl[1+k(N-n)\\bigr]" },
+  { key:"fp_rb1",  latex:"a_{n+1}=a_n(2-0{,}001\\,n)" },
+  { key:"fp_rb1_v2", latex:"a_{n+1}=a_n+k\\,a_n(1000-a_n)" },
+  { key:"fp_rb2",  latex:"a_{n+1}=a_n\\bigl[1+k(2000-n)\\bigr]" },
+  { key:"fp_rb2_v2", latex:"a_{n+1}=a_n+k\\,a_n(2000-a_n)" },
+  { key:"fp_eb",   latex:"a_{n+1}=a_n\\bigl[1+k(N-n)\\bigr]" },
   { key:"fp_dig",  latex:"a_{n+1}=0{,}69\\,a_n" }
 ];
 SOAL_BANK['PBM.1.3'] = [
@@ -758,11 +758,11 @@ SOAL_BANK['PBM.1.3'] = [
   { id:"12a", q:"Hanya \\(1\\%\\) karbon-14 yang tersisa (\\(t_{1/2}=5700\\) tahun). Berapa usia benda tersebut?", kunci:"37870yr" },
   // ── Soal 13: Kabar burung 1000 karyawan ──────────────────────────────
   { id:"13a", q:"Kabar burung menyebar menurut model \\(r_{n+1}=r_n\\bigl[1+k(1000-n)\\bigr]\\), dengan \\(k=0{,}001\\), \\(r_0=4\\), dan \\(n\\) adalah banyaknya hari. Pada hari keberapa \\(r_n\\) pertama kali mencapai atau melewati 1000 (seluruh karyawan dianggap sudah mendengar)?", kunci:"8", tipe:'isian_numerik' },
-  { id:"13f", q:"Manakah model persamaan beda yang tepat untuk penyebaran kabar di perusahaan 1000 karyawan (\\(k=0{,}001\\), \\(r_0=4\\))?", kunci:"fp_rb1", fixedOptions:FORMULA_POOL_PBM13 },
+  { id:"13f", q:"Manakah model persamaan beda yang tepat untuk penyebaran kabar di perusahaan 1000 karyawan (\\(k=0{,}001\\), \\(a_0=4\\))?", kunci:"fp_rb1", fixedOptions:FORMULA_POOL_PBM13 },
   // ── Soal 14: Ebola ────────────────────────────────────────────────────
   { id:"14a", q:"Ebola: \\(i_{n+1}=i_n[1+0{,}25(N-n)]\\), \\(i_0=1\\), \\(N=856.900\\). Hitunglah \\(i_1\\).", kunci:"214226" },
   // ── Soal 15: Kabar burung 2000 karyawan ──────────────────────────────
-  { id:"15f", q:"Manakah model persamaan beda yang tepat untuk penyebaran kabar di perusahaan dengan \\(2000\\) karyawan (dengan konstanta \\(k\\) dan \\(r_0=4\\))?", kunci:"fp_rb2", fixedOptions:FORMULA_POOL_PBM13 }
+  { id:"15f", q:"Manakah model persamaan beda yang tepat untuk penyebaran kabar di perusahaan dengan \\(2000\\) karyawan (dengan konstanta \\(k\\) dan \\(a_0=4\\))?", kunci:"fp_rb2", fixedOptions:FORMULA_POOL_PBM13 }
 ];
 
 
