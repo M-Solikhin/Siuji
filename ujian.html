@@ -223,6 +223,10 @@ MathJax = {
   </div>
   <div class="card card-main p-3">
     <div class="nav-soal" id="nav-soal"></div>
+    <div class="d-flex justify-content-between mb-3">
+      <button class="btn btn-outline-secondary" id="btn-prev-top" onclick="gotoSoal(examState.current-1)">◀ Sebelumnya</button>
+      <button class="btn btn-outline-primary"   id="btn-next-top" onclick="gotoSoal(examState.current+1)">Selanjutnya ▶</button>
+    </div>
     <div id="soal-container"></div>
     <div class="d-flex justify-content-between mt-3">
       <button class="btn btn-outline-secondary" id="btn-prev" onclick="gotoSoal(examState.current-1)">◀ Sebelumnya</button>
@@ -4136,9 +4140,13 @@ function renderSoal(idx) {
   // Tipe 'isian_numerik': render input teks (bukan pilihan ganda)
   const numInputHtml = !isNumInput ? '' :
     '<div class="mb-2">' +
-      '<input type="text" inputmode="numeric" autocomplete="off" class="form-control" ' +
-      'id="input-numerik-' + idx + '" placeholder="Ketik jawaban (bilangan bulat)" ' +
+      '<div class="d-flex gap-2 align-items-stretch">' +
+      '<button type="button" class="btn btn-outline-secondary" id="btn-minus-' + idx + '" ' +
+      'style="flex:0 0 auto" title="Tambah/hapus tanda minus (negatif)">±</button>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" class="form-control" ' +
+      'id="input-numerik-' + idx + '" placeholder="Ketik jawaban (boleh desimal/negatif, mis. -12 atau 3.5)" ' +
       'value="' + (userAnswer !== undefined && userAnswer !== null ? String(userAnswer) : '') + '">' +
+      '</div>' +
       '<div class="form-text" id="hint-numerik-' + idx + '"></div>' +
     '</div>';
 
@@ -4158,23 +4166,46 @@ function renderSoal(idx) {
     '</div>';
 
   if (isNumInput) {
-    const inputEl = document.getElementById('input-numerik-' + idx);
-    const hintEl  = document.getElementById('hint-numerik-' + idx);
+    const inputEl  = document.getElementById('input-numerik-' + idx);
+    const hintEl   = document.getElementById('hint-numerik-' + idx);
+    const minusBtn = document.getElementById('btn-minus-' + idx);
+    // Sanitasi nilai mentah → hanya digit, SATU tanda minus di depan, SATU titik desimal
+    function _sanitizeNumInput(raw) {
+      var v = raw.replace(/[^0-9.\-]/g, '');      // buang selain digit, titik, minus
+      v = v.replace(/(?!^)-/g, '');                // minus hanya boleh di posisi paling depan
+      var dot = v.indexOf('.');
+      if (dot !== -1) {
+        v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, ''); // hanya 1 titik
+      }
+      return v;
+    }
+    function _applyNumInput() {
+      var v = _sanitizeNumInput(inputEl.value);
+      if (v !== inputEl.value) inputEl.value = v;
+      if (v === '' || v === '-' || v === '.' || v === '-.') {
+        delete examState.answers[idx];
+        if (hintEl) hintEl.textContent = '';
+      } else {
+        examState.answers[idx] = v;
+        if (hintEl) hintEl.textContent = '✓ Tersimpan: ' + v;
+      }
+      simpanSesi();
+      debouncedSaveProgress();   // autosave ke server (localStorage juga disimpan di atas)
+      renderNav();
+    }
     if (inputEl) {
-      inputEl.addEventListener('input', function () {
-        // Sanitasi real-time: hanya digit, dan minus hanya boleh di posisi depan
-        var v = inputEl.value.replace(/[^0-9-]/g, '').replace(/(?!^)-/g, '');
-        if (v !== inputEl.value) inputEl.value = v;
-        if (v === '' || v === '-') {
-          delete examState.answers[idx];
-          if (hintEl) hintEl.textContent = '';
+      inputEl.addEventListener('input', _applyNumInput);
+    }
+    // Tombol ± — untuk HP yang keypad angkanya tidak punya tombol minus
+    if (minusBtn && inputEl) {
+      minusBtn.addEventListener('click', function () {
+        if (inputEl.value.startsWith('-')) {
+          inputEl.value = inputEl.value.slice(1);
         } else {
-          examState.answers[idx] = v;
-          if (hintEl) hintEl.textContent = '✓ Tersimpan: ' + v;
+          inputEl.value = '-' + inputEl.value;
         }
-        simpanSesi();
-        debouncedSaveProgress();   // autosave ke server (localStorage juga disimpan di atas)
-        renderNav();
+        inputEl.focus();
+        _applyNumInput();
       });
     }
   } else {
@@ -4199,6 +4230,10 @@ function renderSoal(idx) {
 
   document.getElementById('btn-prev').disabled = (idx === 0);
   document.getElementById('btn-next').disabled = (idx === total - 1);
+  var _btnPrevTop = document.getElementById('btn-prev-top');
+  var _btnNextTop = document.getElementById('btn-next-top');
+  if (_btnPrevTop) _btnPrevTop.disabled = (idx === 0);
+  if (_btnNextTop) _btnNextTop.disabled = (idx === total - 1);
   renderNav();
 }
 
