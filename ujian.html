@@ -645,10 +645,10 @@ SOAL_BANK['PBM.1.3'] = [
   // ── Soal 1: cari solusi eksplisit a_k, tanya nilai a_5 ───────────────
   { id:"1a", q:"Diberikan persamaan beda \\(a_{n+1}=3a_n\\), \\(a_0=1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"243", tipe:'isian_numerik' },
   { id:"1b", q:"Diberikan persamaan beda \\(a_{n+1}=5a_n\\), \\(a_0=10\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"31250", tipe:'isian_numerik' },
-  { id:"1c", q:"Diberikan persamaan beda \\(a_{n+1}=\\frac{3}{4}a_n\\), \\(a_0=64\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (dua desimal).", kunci:"15.19", tipe:'isian_numerik' },
+  { id:"1c", q:"Diberikan persamaan beda \\(a_{n+1}=\\frac{3}{4}a_n\\), \\(a_0=64\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (bulatkan ke bilangan bulat terdekat).", kunci:"15", tipe:'isian_numerik' },
   { id:"1d", q:"Diberikan persamaan beda \\(a_{n+1}=2a_n-1\\), \\(a_0=3\\). Tentukan solusi eksplisit \\(a_k\\) (gunakan Teorema kesetimbangan), lalu hitunglah nilai \\(a_5\\).", kunci:"65", tipe:'isian_numerik' },
   { id:"1e", q:"Diberikan persamaan beda \\(a_{n+1}=-a_n+2\\), \\(a_0=-1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"3", tipe:'isian_numerik' },
-  { id:"1f", q:"Diberikan persamaan beda \\(a_{n+1}=0{,}1\\,a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (dua desimal).", kunci:"3.56", tipe:'isian_numerik' },
+  { id:"1f", q:"Diberikan persamaan beda \\(a_{n+1}=0{,}1\\,a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (bulatkan ke bilangan bulat terdekat).", kunci:"4", tipe:'isian_numerik' },
   // ── Soal 2: titik kesetimbangan + klasifikasi stabilitas (r,b umum) ──
   { id:"2a", q:"Diberikan \\(a_{n+1}=1{,}1\\,a_n\\). Tentukan nilai kesetimbangan dan klasifikasinya.", kunci:"opt1",
     fixedOptions:[
@@ -736,7 +736,7 @@ SOAL_BANK['PBM.1.3'] = [
   // ── Soal 4: cari solusi eksplisit a_k — tanya nilai a_3 ──────────────
   { id:"4a", q:"Diberikan \\(a_{n+1}=-a_n+2\\), \\(a_0=1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"1", tipe:'isian_numerik' },
   { id:"4b", q:"Diberikan \\(a_{n+1}=a_n+2\\), \\(a_0=-1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"5", tipe:'isian_numerik' },
-  { id:"4c", q:"Diberikan \\(a_{n+1}=a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"10.9", tipe:'isian_numerik' },
+  { id:"4c", q:"Diberikan \\(a_{n+1}=a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\) (bulatkan ke bilangan bulat terdekat).", kunci:"11", tipe:'isian_numerik' },
   { id:"4d", q:"Diberikan \\(a_{n+1}=-3a_n+4\\), \\(a_0=5\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"-107", tipe:'isian_numerik' },
   // ── Soal 5: tabungan $5000, bunga 0,5%/bulan, setor $200/bulan ───────
   { id:"5a", q:"Saldo tabungan awal \\$5000, bunga \\(0{,}5\\%\\) per bulan, dan setiap bulan ditambahkan setoran \\$200. Pada bulan keberapa saldo pertama kali mencapai atau melewati \\$20.000?", kunci:"58", tipe:'isian_numerik' },
@@ -2364,8 +2364,8 @@ SOAL_BANK['PBM.3.1'] = [
     ]},
 
   // Soal 6 — Kawat baja: e=c1*S (Soal 2 buku, baru ditambahkan 2026-12-17)
-  { id:6, q:"Tabel berikut memberikan pemanjangan \\(e\\) (in./in.) untuk tegangan \\(S\\) (lb/in.\\(^2\\)) pada kawat baja:<div style='overflow-x:auto;margin:8px 0'><table style='border-collapse:collapse;border:1px solid #999;font-size:0.95em'><tr style='background:#f0f0f0'><th style='padding:2px 8px;border-bottom:1px solid #999'>S (×10⁻³ lb/in²)</th><th style='padding:2px 8px;border-bottom:1px solid #999'>e (×10⁻⁵ in./in.)</th></tr><tr><td style='padding:2px 8px;text-align:center'>5</td><td style='padding:2px 8px;text-align:center'>0</td></tr><tr><td style='padding:2px 8px;text-align:center'>10</td><td style='padding:2px 8px;text-align:center'>19</td></tr><tr><td style='padding:2px 8px;text-align:center'>20</td><td style='padding:2px 8px;text-align:center'>57</td></tr><tr><td style='padding:2px 8px;text-align:center'>30</td><td style='padding:2px 8px;text-align:center'>94</td></tr><tr><td style='padding:2px 8px;text-align:center'>40</td><td style='padding:2px 8px;text-align:center'>134</td></tr><tr><td style='padding:2px 8px;text-align:center'>50</td><td style='padding:2px 8px;text-align:center'>173</td></tr><tr><td style='padding:2px 8px;text-align:center'>60</td><td style='padding:2px 8px;text-align:center'>216</td></tr><tr><td style='padding:2px 8px;text-align:center'>70</td><td style='padding:2px 8px;text-align:center'>256</td></tr><tr><td style='padding:2px 8px;text-align:center'>80</td><td style='padding:2px 8px;text-align:center'>297</td></tr><tr><td style='padding:2px 8px;text-align:center'>90</td><td style='padding:2px 8px;text-align:center'>343</td></tr><tr><td style='padding:2px 8px;text-align:center'>100</td><td style='padding:2px 8px;text-align:center'>390</td></tr></table></div>Ujilah model \\(e=c_1 S\\) dengan memplot data. Taksiran \\(c_1\\) (hingga 3 desimal) adalah...",
-    tipe:"isian_numerik", kunci:"0.037" },];
+  { id:6, q:"Tabel berikut memberikan pemanjangan \\(e\\) (in./in.) untuk tegangan \\(S\\) (lb/in.\\(^2\\)) pada kawat baja:<div style='overflow-x:auto;margin:8px 0'><table style='border-collapse:collapse;border:1px solid #999;font-size:0.95em'><tr style='background:#f0f0f0'><th style='padding:2px 8px;border-bottom:1px solid #999'>S (×10⁻³ lb/in²)</th><th style='padding:2px 8px;border-bottom:1px solid #999'>e (×10⁻⁵ in./in.)</th></tr><tr><td style='padding:2px 8px;text-align:center'>5</td><td style='padding:2px 8px;text-align:center'>0</td></tr><tr><td style='padding:2px 8px;text-align:center'>10</td><td style='padding:2px 8px;text-align:center'>19</td></tr><tr><td style='padding:2px 8px;text-align:center'>20</td><td style='padding:2px 8px;text-align:center'>57</td></tr><tr><td style='padding:2px 8px;text-align:center'>30</td><td style='padding:2px 8px;text-align:center'>94</td></tr><tr><td style='padding:2px 8px;text-align:center'>40</td><td style='padding:2px 8px;text-align:center'>134</td></tr><tr><td style='padding:2px 8px;text-align:center'>50</td><td style='padding:2px 8px;text-align:center'>173</td></tr><tr><td style='padding:2px 8px;text-align:center'>60</td><td style='padding:2px 8px;text-align:center'>216</td></tr><tr><td style='padding:2px 8px;text-align:center'>70</td><td style='padding:2px 8px;text-align:center'>256</td></tr><tr><td style='padding:2px 8px;text-align:center'>80</td><td style='padding:2px 8px;text-align:center'>297</td></tr><tr><td style='padding:2px 8px;text-align:center'>90</td><td style='padding:2px 8px;text-align:center'>343</td></tr><tr><td style='padding:2px 8px;text-align:center'>100</td><td style='padding:2px 8px;text-align:center'>390</td></tr></table></div>Ujilah model \\(e=c_1 S\\) dengan memplot data. Taksiran \\(c_1\\), dikalikan 1000 lalu dibulatkan ke bilangan bulat terdekat, adalah...",
+    tipe:"isian_numerik", kunci:"37" },];
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  SUB-BAB PBM.3.2 — Kriteria Chebyshev
@@ -4143,8 +4143,8 @@ function renderSoal(idx) {
       '<div class="d-flex gap-2 align-items-stretch">' +
       '<button type="button" class="btn btn-outline-secondary" id="btn-minus-' + idx + '" ' +
       'style="flex:0 0 auto" title="Tambah/hapus tanda minus (negatif)">±</button>' +
-      '<input type="text" inputmode="decimal" autocomplete="off" class="form-control" ' +
-      'id="input-numerik-' + idx + '" placeholder="Ketik jawaban (boleh desimal/negatif, mis. -12 atau 3.5)" ' +
+      '<input type="text" inputmode="numeric" autocomplete="off" class="form-control" ' +
+      'id="input-numerik-' + idx + '" placeholder="Ketik jawaban (bilangan bulat, boleh negatif, mis. -12)" ' +
       'value="' + (userAnswer !== undefined && userAnswer !== null ? String(userAnswer) : '') + '">' +
       '</div>' +
       '<div class="form-text" id="hint-numerik-' + idx + '"></div>' +
@@ -4169,20 +4169,16 @@ function renderSoal(idx) {
     const inputEl  = document.getElementById('input-numerik-' + idx);
     const hintEl   = document.getElementById('hint-numerik-' + idx);
     const minusBtn = document.getElementById('btn-minus-' + idx);
-    // Sanitasi nilai mentah → hanya digit, SATU tanda minus di depan, SATU titik desimal
+    // Sanitasi nilai mentah → hanya digit, SATU tanda minus di depan (bilangan bulat, sesuai desain)
     function _sanitizeNumInput(raw) {
-      var v = raw.replace(/[^0-9.\-]/g, '');      // buang selain digit, titik, minus
+      var v = raw.replace(/[^0-9\-]/g, '');       // buang selain digit dan minus
       v = v.replace(/(?!^)-/g, '');                // minus hanya boleh di posisi paling depan
-      var dot = v.indexOf('.');
-      if (dot !== -1) {
-        v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, ''); // hanya 1 titik
-      }
       return v;
     }
     function _applyNumInput() {
       var v = _sanitizeNumInput(inputEl.value);
       if (v !== inputEl.value) inputEl.value = v;
-      if (v === '' || v === '-' || v === '.' || v === '-.') {
+      if (v === '' || v === '-') {
         delete examState.answers[idx];
         if (hintEl) hintEl.textContent = '';
       } else {
