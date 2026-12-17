@@ -194,7 +194,7 @@ MathJax = {
     </div>
     <div class="mb-3">
       <label class="form-label fw-semibold">Offering</label>
-      <input type="text" id="f-offering" class="form-control" placeholder="Contoh: A, B, C, ...">
+      <input type="text" id="f-offering" class="form-control" placeholder="Contoh: A, B, C, ..." maxlength="5" style="text-transform:uppercase">
     </div>
     <div class="mb-3">
       <label class="form-label fw-semibold">Email UM</label>
@@ -639,12 +639,12 @@ SOAL_BANK['PBM.1.3'] = [
   // (fractions.Fraction, exact) — cocok 100% dengan sumber.
   // ══════════════════════════════════════════════════════════════════
   // ── Soal 1: cari solusi eksplisit a_k, tanya nilai a_5 ───────────────
-  { id:"1a", q:"Diberikan persamaan beda \\(a_{n+1}=3a_n\\), \\(a_0=1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"243" },
-  { id:"1b", q:"Diberikan persamaan beda \\(a_{n+1}=5a_n\\), \\(a_0=10\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"31250" },
-  { id:"1c", q:"Diberikan persamaan beda \\(a_{n+1}=\\frac{3}{4}a_n\\), \\(a_0=64\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (dua desimal).", kunci:"15.19" },
-  { id:"1d", q:"Diberikan persamaan beda \\(a_{n+1}=2a_n-1\\), \\(a_0=3\\). Tentukan solusi eksplisit \\(a_k\\) (gunakan Teorema kesetimbangan), lalu hitunglah nilai \\(a_5\\).", kunci:"65" },
-  { id:"1e", q:"Diberikan persamaan beda \\(a_{n+1}=-a_n+2\\), \\(a_0=-1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"3" },
-  { id:"1f", q:"Diberikan persamaan beda \\(a_{n+1}=0{,}1\\,a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (dua desimal).", kunci:"3.56" },
+  { id:"1a", q:"Diberikan persamaan beda \\(a_{n+1}=3a_n\\), \\(a_0=1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"243", tipe:'isian_numerik' },
+  { id:"1b", q:"Diberikan persamaan beda \\(a_{n+1}=5a_n\\), \\(a_0=10\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"31250", tipe:'isian_numerik' },
+  { id:"1c", q:"Diberikan persamaan beda \\(a_{n+1}=\\frac{3}{4}a_n\\), \\(a_0=64\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (dua desimal).", kunci:"15.19", tipe:'isian_numerik' },
+  { id:"1d", q:"Diberikan persamaan beda \\(a_{n+1}=2a_n-1\\), \\(a_0=3\\). Tentukan solusi eksplisit \\(a_k\\) (gunakan Teorema kesetimbangan), lalu hitunglah nilai \\(a_5\\).", kunci:"65", tipe:'isian_numerik' },
+  { id:"1e", q:"Diberikan persamaan beda \\(a_{n+1}=-a_n+2\\), \\(a_0=-1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\).", kunci:"3", tipe:'isian_numerik' },
+  { id:"1f", q:"Diberikan persamaan beda \\(a_{n+1}=0{,}1\\,a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_5\\) (dua desimal).", kunci:"3.56", tipe:'isian_numerik' },
   // ── Soal 2: titik kesetimbangan + klasifikasi stabilitas (r,b umum) ──
   { id:"2a", q:"Diberikan \\(a_{n+1}=1{,}1\\,a_n\\). Tentukan nilai kesetimbangan dan klasifikasinya.", kunci:"opt1",
     fixedOptions:[
@@ -724,18 +724,18 @@ SOAL_BANK['PBM.1.3'] = [
       { key:"opt4", latex:"a=-100\\ (\\text{tidak stabil})" }
     ] },
   // ── Soal 3: solusi numerik (a_0 diberikan) — tanya nilai a_3 ─────────
-  { id:"3a", q:"Diberikan \\(a_{n+1}=-1{,}2\\,a_n+50\\), \\(a_0=1000\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"-1666" },
-  { id:"3b", q:"Diberikan \\(a_{n+1}=0{,}8\\,a_n-100\\), \\(a_0=500\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"12" },
-  { id:"3c", q:"Diberikan \\(a_{n+1}=0{,}8\\,a_n-100\\), \\(a_0=-500\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"-500" },
-  { id:"3d", q:"Diberikan \\(a_{n+1}=-0{,}8\\,a_n+100\\), \\(a_0=1000\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"-428" },
-  { id:"3e", q:"Diberikan \\(a_{n+1}=a_n-100\\), \\(a_0=1000\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"700" },
+  { id:"3a", q:"Diberikan \\(a_{n+1}=-1{,}2\\,a_n+50\\), \\(a_0=1000\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"-1666", tipe:'isian_numerik' },
+  { id:"3b", q:"Diberikan \\(a_{n+1}=0{,}8\\,a_n-100\\), \\(a_0=500\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"12", tipe:'isian_numerik' },
+  { id:"3c", q:"Diberikan \\(a_{n+1}=0{,}8\\,a_n-100\\), \\(a_0=-500\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"-500", tipe:'isian_numerik' },
+  { id:"3d", q:"Diberikan \\(a_{n+1}=-0{,}8\\,a_n+100\\), \\(a_0=1000\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"-428", tipe:'isian_numerik' },
+  { id:"3e", q:"Diberikan \\(a_{n+1}=a_n-100\\), \\(a_0=1000\\). Buatlah solusi numerik, lalu hitunglah nilai \\(a_3\\).", kunci:"700", tipe:'isian_numerik' },
   // ── Soal 4: cari solusi eksplisit a_k — tanya nilai a_3 ──────────────
-  { id:"4a", q:"Diberikan \\(a_{n+1}=-a_n+2\\), \\(a_0=1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"1" },
-  { id:"4b", q:"Diberikan \\(a_{n+1}=a_n+2\\), \\(a_0=-1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"5" },
-  { id:"4c", q:"Diberikan \\(a_{n+1}=a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"10.9" },
-  { id:"4d", q:"Diberikan \\(a_{n+1}=-3a_n+4\\), \\(a_0=5\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"-107" },
+  { id:"4a", q:"Diberikan \\(a_{n+1}=-a_n+2\\), \\(a_0=1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"1", tipe:'isian_numerik' },
+  { id:"4b", q:"Diberikan \\(a_{n+1}=a_n+2\\), \\(a_0=-1\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"5", tipe:'isian_numerik' },
+  { id:"4c", q:"Diberikan \\(a_{n+1}=a_n+3{,}2\\), \\(a_0=1{,}3\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"10.9", tipe:'isian_numerik' },
+  { id:"4d", q:"Diberikan \\(a_{n+1}=-3a_n+4\\), \\(a_0=5\\). Tentukan solusi eksplisit \\(a_k\\), lalu hitunglah nilai \\(a_3\\).", kunci:"-107", tipe:'isian_numerik' },
   // ── Soal 5: tabungan $5000, bunga 0,5%/bulan, setor $200/bulan ───────
-  { id:"5a", q:"Saldo tabungan awal \\$5000, bunga \\(0{,}5\\%\\) per bulan, dan setiap bulan ditambahkan setoran \\$200. Pada bulan keberapa saldo pertama kali mencapai atau melewati \\$20.000?", kunci:"58" },
+  { id:"5a", q:"Saldo tabungan awal \\$5000, bunga \\(0{,}5\\%\\) per bulan, dan setiap bulan ditambahkan setoran \\$200. Pada bulan keberapa saldo pertama kali mencapai atau melewati \\$20.000?", kunci:"58", tipe:'isian_numerik' },
   // ── Soal 6: Kartu kredit $500, r=1.015, bayar $50/bln ────────────────
   { id:"6a", q:"Kartu kredit \\(a_{n+1}=1{,}015\\,a_n-50\\), \\(a_0=500\\). Berapakah nilai kesetimbangan \\(a^*\\)?", kunci:"3333.33" },
   { id:"6b", q:"Kartu kredit \\(a_0=500\\), bunga \\(1{,}5\\%\\)/bulan, bayar \\$50/bulan. Setelah berapa bulan lunas?", kunci:"11bln13" },
@@ -753,7 +753,7 @@ SOAL_BANK['PBM.1.3'] = [
   // ── Soal 12: Carbon dating ────────────────────────────────────────────
   { id:"12a", q:"Hanya \\(1\\%\\) karbon-14 yang tersisa (\\(t_{1/2}=5700\\) tahun). Berapa usia benda tersebut?", kunci:"37870yr" },
   // ── Soal 13: Kabar burung 1000 karyawan ──────────────────────────────
-  { id:"13a", q:"Kabar burung menyebar menurut model \\(r_{n+1}=r_n\\bigl[1+k(1000-n)\\bigr]\\), dengan \\(k=0{,}001\\), \\(r_0=4\\), dan \\(n\\) adalah banyaknya hari. Pada hari keberapa \\(r_n\\) pertama kali mencapai atau melewati 1000 (seluruh karyawan dianggap sudah mendengar)?", kunci:"8hari" },
+  { id:"13a", q:"Kabar burung menyebar menurut model \\(r_{n+1}=r_n\\bigl[1+k(1000-n)\\bigr]\\), dengan \\(k=0{,}001\\), \\(r_0=4\\), dan \\(n\\) adalah banyaknya hari. Pada hari keberapa \\(r_n\\) pertama kali mencapai atau melewati 1000 (seluruh karyawan dianggap sudah mendengar)?", kunci:"8", tipe:'isian_numerik' },
   { id:"13f", q:"Manakah model persamaan beda yang tepat untuk penyebaran kabar di perusahaan 1000 karyawan (\\(k=0{,}001\\), \\(r_0=4\\))?", kunci:"fp_rb1", fixedOptions:FORMULA_POOL_PBM13 },
   // ── Soal 14: Ebola ────────────────────────────────────────────────────
   { id:"14a", q:"Ebola: \\(i_{n+1}=i_n[1+0{,}25(N-n)]\\), \\(i_0=1\\), \\(N=856.900\\). Hitunglah \\(i_1\\).", kunci:"214226" },
@@ -3818,7 +3818,7 @@ async function startExam() {
   const nama     = document.getElementById('f-nama').value.trim();
   const nim      = document.getElementById('f-nim').value.trim();
   const mk       = document.getElementById('f-mk').value.trim();
-  const offering = document.getElementById('f-offering').value.trim();
+  const offering = document.getElementById('f-offering').value.trim().toUpperCase();
   const email    = document.getElementById('f-email').value.trim();
   const wa       = document.getElementById('f-wa').value.trim();
   const errEl    = document.getElementById('id-error');
@@ -3826,6 +3826,12 @@ async function startExam() {
   if (!nama || !nim || !mk || !offering || !email || !wa) {
     errEl.textContent = 'Semua kolom wajib diisi (termasuk Mata Kuliah).';
     errEl.style.display = 'block';
+    return;
+  }
+  if (!/^[A-Z]+$/.test(offering)) {
+    errEl.textContent = 'Offering harus berupa huruf saja (contoh: A, B, C), tidak boleh angka.';
+    errEl.style.display = 'block';
+    document.getElementById('f-offering').focus();
     return;
   }
   if (!/^\d{12}$/.test(nim)) {
@@ -4743,6 +4749,21 @@ document.addEventListener('DOMContentLoaded', function () {
       if (val.length >= 1 && val[0] !== '0') val = '0' + val;
       if (val.length >= 2 && val[1] !== '8') val = val[0] + '8' + val.slice(2);
       this.value = val;
+    });
+  }
+
+  // Offering: hanya huruf, otomatis kapital (angka diblokir)
+  const offeringEl = document.getElementById('f-offering');
+  if (offeringEl) {
+    offeringEl.addEventListener('input', function () {
+      const pos = this.selectionStart;
+      const cleaned = this.value.replace(/[^A-Za-z]/g, '').toUpperCase();
+      if (cleaned !== this.value) {
+        this.value = cleaned;
+        try { this.setSelectionRange(pos - 1, pos - 1); } catch (e) {}
+      } else if (this.value !== cleaned.toUpperCase()) {
+        this.value = cleaned;
+      }
     });
   }
 });
