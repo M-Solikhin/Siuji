@@ -253,74 +253,163 @@
         <hr>
         <p class="small fw-semibold mb-2">📄 Kode Google Apps Script (copy ke Apps Script Editor):</p>
         <div class="apps-script">
+var ADMIN_DEFAULT_PWD = 'admin2024';   // &lt;-- GANTI sesuai password admin.html Anda SAAT INI
+
+var ADMIN_IDENTITY = {
+  nama:  'Mukhammad Solikhin',
+  nip:   '199008312022031004',
+  email: 'mukhammad.solikhin.fmipa@um.ac.id',
+  hp:    '081233360442'   // No. HP istri — sengaja bukan No. HP pribadi
+};
+
+var FP_MAX_ATTEMPTS = 5;                 // batas percobaan gagal sebelum lockout
+var FP_LOCKOUT_MS   = 15 * 60 * 1000;    // 15 menit lockout
+var FP_TOKEN_TTL_MS = 5  * 60 * 1000;    // token sekali-pakai berlaku 5 menit
+
+function _normStr(s) {
+  return String(s || '').trim().toLowerCase();
+}
+
+function getAdminPwdServer() {
+  var p = PropertiesService.getScriptProperties().getProperty('admin_pwd');
+  return p || ADMIN_DEFAULT_PWD;
+}
+
+function setAdminPwdServer(pwd) {
+  PropertiesService.getScriptProperties().setProperty('admin_pwd', pwd);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Arsitektur sesi aktif (revisi 2026-12-09):
+// Sumber kebenaran untuk "sesi aktif mahasiswa" kini CacheService (per-NIM,
+// key independen), BUKAN lagi sheet InProgress bersama. Sheet InProgress TETAP
+// ditulis sebagai cermin audit best-effort (agar dosen bisa memantau manual via
+// Google Sheets), tapi best-effort & tidak lagi jadi acuan validasi.
+// ═══════════════════════════════════════════════════════════════════════════
+
 function doPost(e) {
-  var lock = LockService.getScriptLock();
+  var cache = CacheService.getScriptCache();
   try {
-    lock.waitLock(20000);
     var data = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var examId = String(data.exam_id || '').trim();
     var nim = String(data.nim || '').trim();
-    var ipSheet, ipRows, ipIdx;
 
     function reply(obj) {
       return ContentService.createTextOutput(JSON.stringify(obj))
         .setMimeType(ContentService.MimeType.JSON);
     }
-    function findInProgress(id, studentNim) {
-      var sh = ss.getSheetByName('InProgress');
-      if (!sh || sh.getLastRow() < 1) return {sheet: sh, rows: [], index: -1};
-      var rows = sh.getDataRange().getValues();
-      for (var i = 0; i < rows.length; i++) {
-        if (String(rows[i][0]).trim() === id && String(rows[i][1]).trim() === studentNim)
-          return {sheet: sh, rows: rows, index: i};
-      }
-      return {sheet: sh, rows: rows, index: -1};
-    }
     function findSubmission(id, studentNim) {
       var sh = ss.getSheetByName('Rekap');
-      if (!sh || sh.getLastRow() < 2) return {sheet: sh, found: false};
+      if (!sh || sh.getLastRow() &lt; 2) return {sheet: sh, found: false};
       var rows = sh.getDataRange().getValues();
       var headers = rows[0];
       var idCol = headers.indexOf('ID Ujian');
       var nimCol = headers.indexOf('NIM');
-      if (idCol < 0 || nimCol < 0) throw new Error('Kolom ID Ujian atau NIM tidak ditemukan di Rekap.');
-      for (var i = 1; i < rows.length; i++) {
-        if (String(rows[i][idCol]).trim() === id && String(rows[i][nimCol]).trim() === studentNim)
-          return {sheet: sh, found: true, row: i + 1};
+      var jenisCol = headers.indexOf('Jenis Ujian');
+      var mkCol = headers.indexOf('Mata Kuliah');
+      var selesaiCol = headers.indexOf('Waktu Selesai');
+      if (idCol &lt; 0 || nimCol &lt; 0) throw new Error('Kolom ID Ujian atau NIM tidak ditemukan di Rekap.');
+      for (var i = 1; i &lt; rows.length; i++) {
+        if (String(rows[i][idCol]).trim() === id && String(rows[i][nimCol]).trim() === studentNim) {
+          return {
+            sheet: sh, found: true, row: i + 1,
+            jenis_ujian: jenisCol >= 0 ? String(rows[i][jenisCol] || '') : '',
+            mk: mkCol >= 0 ? String(rows[i][mkCol] || '') : '',
+            submitted_at: selesaiCol >= 0 ? String(rows[i][selesaiCol] || '') : ''
+          };
+        }
       }
       return {sheet: sh, found: false};
+    }
+    function alreadySubmittedExtra(found) {
+      return {
+        submitted_at: found.submitted_at || '',
+        jenis_ujian: found.jenis_ujian || '',
+        mk: found.mk || ''
+      };
     }
     function requireIdentity() {
       if (!examId || !nim) throw new Error('ID ujian dan NIM wajib diisi.');
     }
 
+    // ── Cache sesi aktif: key independen per (examId, nim) — tanpa lock ──────
+    function sessionCacheKey(id, studentNim) { return 'sess_' + id + '_' + studentNim; }
+    function getSession(id, studentNim) {
+      var raw = cache.get(sessionCacheKey(id, studentNim));
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (ignored) { return null; }
+    }
+    function putSession(id, studentNim, sessObj) {
+      var ttlSec = Math.min(Math.max(60, (Number(sessObj.maxMinutes) || 120) * 60 + 300), 21600);
+      cache.put(sessionCacheKey(id, studentNim), JSON.stringify(sessObj), ttlSec);
+    }
+    function removeSession(id, studentNim) {
+      cache.remove(sessionCacheKey(id, studentNim));
+    }
+
+    // ── Lock singkat: hanya membungkus operasi tulis ke sheet BERSAMA ───────
+    function withLock(fn) {
+      var lock = LockService.getScriptLock();
+      lock.waitLock(20000);
+      try { return fn(); } finally { try { lock.releaseLock(); } catch (ignored) {} }
+    }
+
+    // ── Cermin audit best-effort ke sheet InProgress (visibilitas dosen saja,
+    //    BUKAN sumber kebenaran). Kegagalan di sini sengaja ditelan. ────────
+    function auditUpsertInProgress(id, studentNim, token, claimedAtIso, maxMinutes) {
+      try {
+        withLock(function () {
+          var sh = ss.getSheetByName('InProgress') || ss.insertSheet('InProgress');
+          var rows = sh.getLastRow() > 0 ? sh.getDataRange().getValues() : [];
+          var idx = -1;
+          for (var i = 0; i &lt; rows.length; i++) {
+            if (String(rows[i][0]).trim() === id && String(rows[i][1]).trim() === studentNim) { idx = i + 1; break; }
+          }
+          var row = [id, studentNim, token, claimedAtIso, maxMinutes];
+          if (idx > 0) sh.getRange(idx, 1, 1, 5).setValues([row]);
+          else sh.appendRow(row);
+        });
+      } catch (ignored) {}
+    }
+    function auditDeleteInProgress(id, studentNim) {
+      try {
+        withLock(function () {
+          var sh = ss.getSheetByName('InProgress');
+          if (!sh || sh.getLastRow() &lt; 1) return;
+          var rows = sh.getDataRange().getValues();
+          for (var i = rows.length - 1; i >= 0; i--) {
+            if (String(rows[i][0]).trim() === id && String(rows[i][1]).trim() === studentNim) { sh.deleteRow(i + 1); break; }
+          }
+        });
+      } catch (ignored) {}
+    }
+
     if (data.type === 'claim_exam') {
       requireIdentity();
       // Submit menang atas klaim biasa maupun klaim paksa.
-      if (findSubmission(examId, nim).found)
-        return reply({claimed: false, reason: 'already_submitted'});
-      var claim = findInProgress(examId, nim);
-      ipSheet = claim.sheet || ss.insertSheet('InProgress');
-      ipIdx = claim.index < 0 ? -1 : claim.index + 1;
+      var foundClaim = findSubmission(examId, nim);
+      if (foundClaim.found)
+        return reply(Object.assign({claimed: false, reason: 'already_submitted'}, alreadySubmittedExtra(foundClaim)));
       var maxMinutes = Math.max(1, Number(data.max_duration) || 120);
-      if (ipIdx > 0 && !data.force) {
-        var claimedAt = new Date(claim.rows[claim.index][3]).getTime();
-        var age = Date.now() - claimedAt;
-        if (isFinite(age) && age >= 0 && age < maxMinutes * 60000)
+      var existingSess = getSession(examId, nim);
+      if (existingSess && !data.force) {
+        var age = Date.now() - new Date(existingSess.claimedAt).getTime();
+        if (isFinite(age) && age >= 0 && age &lt; maxMinutes * 60000)
           return reply({claimed: false, reason: 'active_session'});
       }
       var saved = null;
       var progressSheet = ss.getSheetByName('Progress');
       if (progressSheet && progressSheet.getLastRow() > 0) {
         var pRows = progressSheet.getDataRange().getValues();
-        for (var p = 0; p < pRows.length; p++) {
+        for (var p = 0; p &lt; pRows.length; p++) {
           if (String(pRows[p][0]).trim() === examId && String(pRows[p][1]).trim() === nim) {
             try {
               saved = {
                 answers: JSON.parse(pRows[p][4] || '{}'), current: Number(pRows[p][5]) || 0,
                 device_switches: Number(pRows[p][6]) || 0, device_ids: JSON.parse(pRows[p][7] || '[]'),
-                start_time: Number(pRows[p][8]) || 0, violations: JSON.parse(pRows[p][9] || '[]')
+                start_time: Number(pRows[p][8]) || 0, violations: JSON.parse(pRows[p][9] || '[]'),
+                device_types: JSON.parse(pRows[p][10] || '[]')
               };
             } catch (ignored) { saved = null; }
             break;
@@ -328,52 +417,59 @@ function doPost(e) {
         }
       }
       var token = Utilities.getUuid();
-      var row = [examId, nim, token, new Date().toISOString(), maxMinutes];
-      if (ipIdx > 0) ipSheet.getRange(ipIdx, 1, 1, 5).setValues([row]);
-      else ipSheet.appendRow(row);
+      var claimedAtIso = new Date().toISOString();
+      putSession(examId, nim, { token: token, claimedAt: claimedAtIso, maxMinutes: maxMinutes });
+      auditUpsertInProgress(examId, nim, token, claimedAtIso, maxMinutes);
       return reply({claimed: true, session_token: token, saved_progress: saved});
     }
 
     if (data.type === 'check_session') {
       requireIdentity();
-      var state = findInProgress(examId, nim);
-      if (state.index >= 0)
-        return reply({active: String(state.rows[state.index][2]) === String(data.session_token || '')});
-      return reply({active: !findSubmission(examId, nim).found,
-        reason: findSubmission(examId, nim).found ? 'already_submitted' : 'claim_missing'});
+      var sess = getSession(examId, nim);
+      if (sess) return reply({active: String(sess.token) === String(data.session_token || '')});
+      var subFoundObj = findSubmission(examId, nim);
+      if (subFoundObj.found)
+        return reply(Object.assign({active: false, reason: 'already_submitted'}, alreadySubmittedExtra(subFoundObj)));
+      return reply({active: false, reason: 'claim_missing'});
     }
 
     if (data.type === 'save_progress') {
       requireIdentity();
-      var progressClaim = findInProgress(examId, nim);
-      if (progressClaim.index < 0 || !data.session_token ||
-          String(progressClaim.rows[progressClaim.index][2]) !== String(data.session_token))
+      var sp = getSession(examId, nim);
+      if (!sp || !data.session_token || String(sp.token) !== String(data.session_token))
         return reply({saved: false, reason: 'stale_session'});
-      if (findSubmission(examId, nim).found)
-        return reply({saved: false, reason: 'already_submitted'});
-      var pgSheet = ss.getSheetByName('Progress') || ss.insertSheet('Progress');
-      var pgRows = pgSheet.getLastRow() > 0 ? pgSheet.getDataRange().getValues() : [];
-      var pgIdx = -1;
-      for (var g = 0; g < pgRows.length; g++) {
-        if (String(pgRows[g][0]).trim() === examId && String(pgRows[g][1]).trim() === nim) { pgIdx = g + 1; break; }
-      }
-      var pgRow = [examId, nim, data.session_token, new Date().toISOString(),
-        JSON.stringify(data.answers || {}), Number(data.current) || 0,
-        Number(data.device_switches) || 0, JSON.stringify(data.device_ids || []),
-        Number(data.start_time) || Date.now(), JSON.stringify(data.violations || [])];
-      if (pgIdx > 0) pgSheet.getRange(pgIdx, 1, 1, 10).setValues([pgRow]); else pgSheet.appendRow(pgRow);
-      // Refresh lease activity so a normal claim cannot steal a live but longer session.
-      progressClaim.sheet.getRange(progressClaim.index + 1, 4).setValue(new Date().toISOString());
+      var foundSave = findSubmission(examId, nim);
+      if (foundSave.found)
+        return reply(Object.assign({saved: false, reason: 'already_submitted'}, alreadySubmittedExtra(foundSave)));
+      withLock(function () {
+        var pgSheet = ss.getSheetByName('Progress') || ss.insertSheet('Progress');
+        var pgRows = pgSheet.getLastRow() > 0 ? pgSheet.getDataRange().getValues() : [];
+        var pgIdx = -1;
+        for (var g = 0; g &lt; pgRows.length; g++) {
+          if (String(pgRows[g][0]).trim() === examId && String(pgRows[g][1]).trim() === nim) { pgIdx = g + 1; break; }
+        }
+        var pgRow = [examId, nim, data.session_token, new Date().toISOString(),
+          JSON.stringify(data.answers || {}), Number(data.current) || 0,
+          Number(data.device_switches) || 0, JSON.stringify(data.device_ids || []),
+          Number(data.start_time) || Date.now(), JSON.stringify(data.violations || []),
+          JSON.stringify(data.device_types || [])];
+        if (pgIdx > 0) pgSheet.getRange(pgIdx, 1, 1, 11).setValues([pgRow]); else pgSheet.appendRow(pgRow);
+      });
+      // Refresh lease activity di Cache (bukan sheet) supaya klaim normal tidak merebut sesi yang masih hidup.
+      sp.claimedAt = new Date().toISOString();
+      putSession(examId, nim, sp);
+      auditUpsertInProgress(examId, nim, sp.token, sp.claimedAt, sp.maxMinutes);
       return reply({saved: true});
     }
 
     if (data.type === 'release_claim') {
       requireIdentity();
-      var releasing = findInProgress(examId, nim);
-      // Old/stale devices cannot release a newer device's claim.
-      if (releasing.index >= 0 && data.session_token &&
-          String(releasing.rows[releasing.index][2]) === String(data.session_token))
-        releasing.sheet.deleteRow(releasing.index + 1);
+      var rel = getSession(examId, nim);
+      // Device lama/basi tidak bisa melepas klaim milik device yang lebih baru.
+      if (rel && data.session_token && String(rel.token) === String(data.session_token)) {
+        removeSession(examId, nim);
+        auditDeleteInProgress(examId, nim);
+      }
       return reply({released: true});
     }
 
@@ -387,51 +483,141 @@ function doPost(e) {
       return reply({taken: true, nama: nameCol >= 0 ? String(rowValues[nameCol]) : ''});
     }
 
+    /* ===== Admin: cek login (fallback jika password lokal browser tidak cocok) ===== */
+    if (data.type === 'admin_check_login') {
+      var okLogin = String(data.password || '') === getAdminPwdServer();
+      return reply({ ok: okLogin });
+    }
+
+    /* ===== Admin: verifikasi identitas untuk "Lupa Password" ===== */
+    if (data.type === 'admin_forgot_verify') {
+      var propsV = PropertiesService.getScriptProperties();
+      var lockUntil = Number(propsV.getProperty('fp_lock_until') || 0);
+
+      if (Date.now() &lt; lockUntil) {
+        return reply({
+          ok: false,
+          stage: 'locked',
+          retry_after_sec: Math.ceil((lockUntil - Date.now()) / 1000)
+        });
+      }
+
+      var namaOk  = _normStr(data.nama)  === _normStr(ADMIN_IDENTITY.nama);
+      var nipOk   = String(data.nip  || '').trim() === ADMIN_IDENTITY.nip;
+      var emailOk = _normStr(data.email) === _normStr(ADMIN_IDENTITY.email);
+      var hpOk    = String(data.hp   || '').trim() === ADMIN_IDENTITY.hp;
+
+      if (!namaOk || !nipOk || !emailOk || !hpOk) {
+        var fails = Number(propsV.getProperty('fp_fail_count') || 0) + 1;
+        if (fails >= FP_MAX_ATTEMPTS) {
+          propsV.setProperty('fp_lock_until', String(Date.now() + FP_LOCKOUT_MS));
+          propsV.setProperty('fp_fail_count', '0');
+        } else {
+          propsV.setProperty('fp_fail_count', String(fails));
+        }
+        // Nama/NIP/Email benar tapi No. HP salah → beri hint "wife"
+        if (namaOk && nipOk && emailOk && !hpOk) {
+          return reply({ ok: false, stage: 'hp' });
+        }
+        return reply({ ok: false, stage: 'identity' });
+      }
+
+      // Semua data benar → reset counter, keluarkan token sekali-pakai
+      propsV.setProperty('fp_fail_count', '0');
+      var token2 = Utilities.getUuid();
+      propsV.setProperty('fp_token', token2);
+      propsV.setProperty('fp_token_exp', String(Date.now() + FP_TOKEN_TTL_MS));
+      return reply({ ok: true, password: getAdminPwdServer(), token: token2 });
+    }
+
+    /* ===== Admin: set password baru lewat alur "Lupa Password" (butuh token valid) ===== */
+    if (data.type === 'admin_set_password') {
+      var propsS = PropertiesService.getScriptProperties();
+      var savedToken = propsS.getProperty('fp_token');
+      var tokenExp   = Number(propsS.getProperty('fp_token_exp') || 0);
+      var validToken = savedToken && data.token === savedToken && Date.now() &lt; tokenExp;
+
+      if (!validToken) {
+        return reply({ ok: false, reason: 'invalid_or_expired_token' });
+      }
+      var newPwd = String(data.new_password || '');
+      if (newPwd.length &lt; 6) {
+        return reply({ ok: false, reason: 'password_too_short' });
+      }
+      setAdminPwdServer(newPwd);
+      propsS.deleteProperty('fp_token');
+      propsS.deleteProperty('fp_token_exp');
+      return reply({ ok: true });
+    }
+
+    /* ===== Admin: ganti password dari dashboard (sudah login, tahu password lama) ===== */
+    if (data.type === 'admin_change_password') {
+      var curOk = String(data.old_password || '') === getAdminPwdServer();
+      if (!curOk) {
+        return reply({ ok: false, reason: 'wrong_old_password' });
+      }
+      var newPwd2 = String(data.new_password || '');
+      if (newPwd2.length &lt; 6) {
+        return reply({ ok: false, reason: 'password_too_short' });
+      }
+      setAdminPwdServer(newPwd2);
+      return reply({ ok: true });
+    }
+
     var sheet = ss.getSheetByName('Rekap') || ss.insertSheet('Rekap');
     var headers = [
       'Waktu Mulai','Waktu Selesai','Durasi (hh:mm:ss)','ID Ujian','Sub-bab','Jenis Ujian',
       'Mata Kuliah','Nama','NIM','Offering','Email','No. WA','Total Soal','Benar','Salah',
-      'Kosong','Skor','Auto Submit','Pelanggaran Berat >=4dtk','Perpindahan Ringan <4dtk',
-      'ID Soal Terpilih','Detail Jawaban','Detail Pelanggaran','Perpindahan Device','Jumlah Device'
+      'Kosong','Skor','Auto Submit','Pelanggaran Berat >=4dtk','Perpindahan Ringan &lt;4dtk',
+      'ID Soal Terpilih','Detail Jawaban','Detail Pelanggaran','Perpindahan Device','Jumlah Device',
+      'Riwayat Tipe Device','Riwayat Tipe Device (JSON)','Tipe Device Saat Submit'
     ];
-    if (sheet.getLastRow() === 0) { sheet.appendRow(headers); sheet.setFrozenRows(1); }
+    if (sheet.getLastRow() === 0) {
+      withLock(function () { sheet.appendRow(headers); sheet.setFrozenRows(1); });
+    }
 
     if (data.type === 'test') {
-      sheet.appendRow([new Date().toISOString(),new Date().toISOString(),'00:00:00','TEST','TEST','TEST','TEST','Uji koneksi','','','','',0,0,0,0,0,'Tidak',0,0,'[]','[]','[]',0,1]);
+      withLock(function () {
+        sheet.appendRow([new Date().toISOString(),new Date().toISOString(),'00:00:00','TEST','TEST','TEST','TEST','Uji koneksi','','','','',0,0,0,0,0,'Tidak',0,0,'[]','[]','[]',0,1,'','[]','']);
+      });
       return reply({status: 'ok', message: 'Test row recorded'});
     }
 
     // Legacy exam result payloads and explicit submit_exam both use this path.
     requireIdentity();
     var prior = findSubmission(examId, nim);
-    if (prior.found) return reply({status: 'duplicate', accepted: false, reason: 'already_submitted'});
-    var active = findInProgress(examId, nim);
-    if (!data.session_token || active.index < 0 || String(active.rows[active.index][2]) !== String(data.session_token))
+    if (prior.found) return reply(Object.assign({status: 'duplicate', accepted: false, reason: 'already_submitted'}, alreadySubmittedExtra(prior)));
+    var activeSess = getSession(examId, nim);
+    if (!data.session_token || !activeSess || String(activeSess.token) !== String(data.session_token))
       return reply({status: 'rejected', accepted: false, reason: 'stale_session'});
 
     var violations = data.violations || [];
-    sheet.appendRow([
-      data.waktu_mulai||'', data.waktu_selesai||new Date().toISOString(), data.durasi_hms||'00:00:00',
-      examId, data.subbab||'', data.jenis_ujian||'', data.mk||'', data.nama||'', nim, data.offering||'',
-      data.email||'', data.wa||'', Number(data.n_soal)||0, Number(data.benar)||0, Number(data.salah)||0,
-      Number(data.kosong)||0, Number(data.score)||0, data.auto_submit||'Tidak', Number(data.pel_berat)||0,
-      Number(data.pel_ringan)||0, JSON.stringify(data.question_ids||[]), JSON.stringify(data.answers||[]),
-      JSON.stringify(violations), Number(data.device_switches)||0, Number(data.device_count)||1
-    ]);
-    // Mark submitted first (by appending Rekap), then remove the claim and draft progress.
-    active.sheet.deleteRow(active.index + 1);
+    withLock(function () {
+      sheet.appendRow([
+        data.waktu_mulai||'', data.waktu_selesai||new Date().toISOString(), data.durasi_hms||'00:00:00',
+        examId, data.subbab||'', data.jenis_ujian||'', data.mk||'', data.nama||'', nim, data.offering||'',
+        data.email||'', data.wa||'', Number(data.n_soal)||0, Number(data.benar)||0, Number(data.salah)||0,
+        Number(data.kosong)||0, Number(data.score)||0, data.auto_submit||'Tidak', Number(data.pel_berat)||0,
+        Number(data.pel_ringan)||0, JSON.stringify(data.question_ids||[]), JSON.stringify(data.answers||[]),
+        JSON.stringify(violations), Number(data.device_switches)||0, Number(data.device_count)||1,
+        data.device_type_history||'', data.device_type_history_json||'[]', data.device_type_now||''
+      ]);
+    });
+    // Submit tercatat di Rekap (dilindungi lock) → baru hapus klaim cache + cermin audit + draft progress.
+    removeSession(examId, nim);
+    auditDeleteInProgress(examId, nim);
     var drafts = ss.getSheetByName('Progress');
     if (drafts && drafts.getLastRow() > 0) {
-      var dRows = drafts.getDataRange().getValues();
-      for (var d = dRows.length - 1; d >= 0; d--)
-        if (String(dRows[d][0]).trim() === examId && String(dRows[d][1]).trim() === nim) drafts.deleteRow(d + 1);
+      withLock(function () {
+        var dRows = drafts.getDataRange().getValues();
+        for (var d = dRows.length - 1; d >= 0; d--)
+          if (String(dRows[d][0]).trim() === examId && String(dRows[d][1]).trim() === nim) drafts.deleteRow(d + 1);
+      });
     }
     return reply({status: 'ok', accepted: true});
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({status: 'error', message: err.message}))
       .setMimeType(ContentService.MimeType.JSON);
-  } finally {
-    try { lock.releaseLock(); } catch (ignored) {}
   }
 }
 </div>
@@ -567,12 +753,12 @@ const MK_INFO = {
       'PBM.3.2': { nama: 'Sub-bab 3.2 — Kriteria Chebyshev', totalSoal: 9 },
       'PBM.3.3': { nama: 'Sub-bab 3.3 — Metode Kuadrat Terkecil', totalSoal: 20 },
       'PBM.3.4': { nama: 'Sub-bab 3.4 — Soal Latihan: Model Berat Ikan', totalSoal: 3 },
-      'PBM.4.1': { nama: 'Bab 4.1 — Pemanenan Teluk Chesapeake & Model Lainnya', totalSoal: 18 },
-      'PBM.4.3': { nama: 'Bab 4.3 — Beda Terbagi & Smoothing Polinomial Derajat Rendah', totalSoal: 12 },
-      'PBM.4.4': { nama: 'Bab 4.4 — Natural Cubic Splines', totalSoal: 6 },
-      'PBM.5.1': { nama: 'Bab 5.1 — Simulasi Monte Carlo', totalSoal: 2 },
-      'PBM.5.2': { nama: 'Bab 5.2 — Pembangkitan Bilangan Acak Semu', totalSoal: 5 },
-      'PBM.5.3': { nama: 'Bab 5.3 — Simulasi Kejadian Probabilistik', totalSoal: 1 }
+      'PBM.4.1': { nama: 'Sub-bab 4.1 — Pemanenan Teluk Chesapeake & Model Lainnya', totalSoal: 18 },
+      'PBM.4.3': { nama: 'Sub-bab 4.3 — Beda Terbagi & Smoothing Polinomial Derajat Rendah', totalSoal: 12 },
+      'PBM.4.4': { nama: 'Sub-bab 4.4 — Natural Cubic Splines', totalSoal: 6 },
+      'PBM.5.1': { nama: 'Sub-bab 5.1 — Simulasi Monte Carlo', totalSoal: 2 },
+      'PBM.5.2': { nama: 'Sub-bab 5.2 — Pembangkitan Bilangan Acak Semu', totalSoal: 5 },
+      'PBM.5.3': { nama: 'Sub-bab 5.3 — Simulasi Kejadian Probabilistik', totalSoal: 1 }
       // Tambah chapter 3-13 setelah soal disiapkan
     }
   },
