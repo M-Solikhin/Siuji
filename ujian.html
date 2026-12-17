@@ -3400,8 +3400,37 @@ const examState = {
   submitted:      false,  // flag: ujian sudah dikumpulkan
   phase:          'identity',  // 'identity' | 'exam' | 'done'
   deviceSwitches: 0,     // jumlah kali Ambil Alih terjadi (perpindahan device)
-  deviceIds:      []     // device ID unik yang pernah mengakses ujian ini
+  deviceIds:      [],    // device ID unik yang pernah mengakses ujian ini
+  deviceTypes:    []     // tipe device (HP/Tablet/Laptop-Desktop) paralel dgn deviceIds
 };
+
+// ─── Deteksi tipe device (HP / Tablet / Laptop-Desktop) — untuk riwayat perpindahan ───
+// Berbasis User-Agent + kemampuan touch. Tujuan: PENCATATAN/informasi bagi dosen,
+// bukan kontrol keamanan (UA bisa dipalsukan, tapi itu di luar skenario wajar).
+function detectDeviceType() {
+  try {
+    var ua = (navigator.userAgent || '').toLowerCase();
+    var isTablet = /ipad|tablet|playbook|silk/.test(ua) ||
+                   (/android/.test(ua) && !/mobile/.test(ua));
+    var isMobile = !isTablet && /android|iphone|ipod|mobile|windows phone|blackberry|iemobile/.test(ua);
+    if (isTablet) return 'Tablet';
+    if (isMobile) return 'HP';
+    return 'Laptop/Desktop';
+  } catch (e) { return 'Tidak diketahui'; }
+}
+
+// Bangun riwayat tipe device HANYA di titik PERPINDAHAN RIIL (device_id berubah),
+// mengabaikan entri berulang akibat refresh di device yang sama — selaras dengan
+// logika dedup deviceSwitches. ids & types harus paralel (index sama).
+function _buildDeviceTypeHistory(ids, types) {
+  var ids2 = Array.isArray(ids) ? ids : [];
+  var types2 = Array.isArray(types) ? types : [];
+  var seq = [];
+  for (var i = 0; i < types2.length; i++) {
+    if (i === 0 || ids2[i] !== ids2[i - 1]) seq.push(types2[i] || 'Tidak diketahui');
+  }
+  return seq;
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function showScreen(id) {
@@ -3518,6 +3547,34 @@ function simpanSesi() {
 function hapusSesi() {
   var key = _sesiKey();
   if (key) try { localStorage.removeItem(key); } catch(e) {}
+}
+// ─── Persistensi Identitas (localStorage) — untuk auto-resume saat refresh ───
+// Disimpan HANYA setelah klaim sesi ke server berhasil (bukan sekadar diketik).
+// Key: per examId (bukan per NIM) karena baru dibaca SEBELUM NIM diketahui ulang.
+function _idKey(examId) {
+  return 'siuji_lastid_' + examId;
+}
+function simpanIdentitas(examId, student) {
+  if (!examId || !student) return;
+  try {
+    localStorage.setItem(_idKey(examId), JSON.stringify({
+      nama: student.nama, nim: student.nim, mk: student.mk,
+      offering: student.offering, email: student.email, wa: student.wa,
+      savedAt: Date.now()
+    }));
+  } catch(e) {}
+}
+function muatIdentitas(examId) {
+  if (!examId) return null;
+  try {
+    var raw = localStorage.getItem(_idKey(examId));
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch(e) { return null; }
+}
+function hapusIdentitas(examId) {
+  if (!examId) return;
+  try { localStorage.removeItem(_idKey(examId)); } catch(e) {}
 }
 // Tandai ujian sudah dikerjakan — kunci = examId + NIM + MK
 // (NIM yang sama bisa mengerjakan ujian MK berbeda tanpa diblokir)
@@ -3786,6 +3843,7 @@ function saveProgressNow() {
       current:        examState.current || 0,
       device_switches: examState.deviceSwitches || 0,
       device_ids:     examState.deviceIds || [],
+      device_types:   examState.deviceTypes || [],
       start_time:     examState.startTime || Date.now(),
       violations:     examState.violations || []
     }),
@@ -3968,10 +4026,15 @@ async function startExam() {
     examState.sessionToken = _pendingClaim.token || '';
   }
 
+  // Simpan identitas (HANYA setelah klaim sesi di atas sukses — sessionToken terisi)
+  // agar refresh berikutnya di device yang sama bisa auto-resume tanpa isi ulang form.
+  if (examState.sessionToken) simpanIdentitas(_ecfg.id, examState.student);
+
   examState.answers        = {};
   examState.current        = 0;
   examState.deviceSwitches = 0;
   examState.deviceIds      = [];
+  examState.deviceTypes    = [];
   // Prioritas restore: (1) Ambil Alih no-reload > (2) server progress > (3) popup localStorage
   if (_pendingClaim && _pendingClaim.progress) {
     var pcp = _pendingClaim.progress;
@@ -3980,8 +4043,13 @@ async function startExam() {
     if (typeof pcp.current === 'number') examState.current = pcp.current;
     if (pcp.start_time) examState.startTime = Number(pcp.start_time) || Date.now();
     if (Array.isArray(pcp.violations)) examState.violations = pcp.violations;
-    examState.deviceSwitches = (pcp.device_switches || 0) + 1;
-    examState.deviceIds      = (pcp.device_ids      || []).concat([getDeviceId()]);
+    // Device SAMA dengan klaim sebelumnya (mis. auto-resume saat refresh) → bukan
+    // perpindahan device sungguhan, jangan tambah counter. Device BEDA → tetap +1.
+    var _pcpIds = pcp.device_ids || [];
+    var _sameDevPcp = _pcpIds.length > 0 && _pcpIds[_pcpIds.length - 1] === getDeviceId();
+    examState.deviceSwitches = (pcp.device_switches || 0) + (_sameDevPcp ? 0 : 1);
+    examState.deviceIds      = _pcpIds.concat([getDeviceId()]);
+    examState.deviceTypes    = (pcp.device_types || []).concat([detectDeviceType()]);
     hapusSesi();  // hapus sesi localStorage stale milik device ini agar popup resume tidak timpa progress hasil Ambil Alih
   } else if (_serverProgress) {
     var sp = _serverProgress;
@@ -3990,12 +4058,18 @@ async function startExam() {
     if (typeof sp.current === 'number') examState.current = sp.current;
     if (sp.start_time) examState.startTime = Number(sp.start_time) || Date.now();
     if (Array.isArray(sp.violations)) examState.violations = sp.violations;
-    examState.deviceSwitches = (sp.device_switches || 0) + 1;
-    examState.deviceIds      = (sp.device_ids      || []).concat([getDeviceId()]);
+    // Device SAMA dengan klaim sebelumnya (mis. auto-resume saat refresh) → bukan
+    // perpindahan device sungguhan, jangan tambah counter. Device BEDA → tetap +1.
+    var _spIds = sp.device_ids || [];
+    var _sameDevSp = _spIds.length > 0 && _spIds[_spIds.length - 1] === getDeviceId();
+    examState.deviceSwitches = (sp.device_switches || 0) + (_sameDevSp ? 0 : 1);
+    examState.deviceIds      = _spIds.concat([getDeviceId()]);
+    examState.deviceTypes    = (sp.device_types || []).concat([detectDeviceType()]);
     hapusSesi();  // hapus sesi localStorage stale agar popup resume tidak tampil dengan data lama
   } else {
     // Fresh start: device pertama
-    examState.deviceIds = [getDeviceId()];
+    examState.deviceIds   = [getDeviceId()];
+    examState.deviceTypes = [detectDeviceType()];
   }
   if (!examState.startTime) examState.startTime = Date.now();
   if (!Array.isArray(examState.violations)) examState.violations = [];
@@ -4607,7 +4681,10 @@ async function sendWebhook(details, benar, salah, kosong, total, skor) {
     answers:        details,
     violations:     examState.violations,
     device_switches: examState.deviceSwitches || 0,
-    device_count:   new Set(examState.deviceIds || []).size || 1
+    device_count:   new Set(examState.deviceIds || []).size || 1,
+    device_type_history:      _buildDeviceTypeHistory(examState.deviceIds, examState.deviceTypes).join(' \u2192 '),
+    device_type_history_json: JSON.stringify(examState.deviceTypes || []),
+    device_type_now:          detectDeviceType()
   };
 
   try {
@@ -4620,7 +4697,7 @@ async function sendWebhook(details, benar, salah, kosong, total, skor) {
     const result = await response.json();
     if (!response.ok || result.accepted === false || result.status === 'error') {
       const duplicate = result.reason === 'already_submitted';
-      if (duplicate) { _markDone(); hapusSesi(); }
+      if (duplicate) { _markDone(); hapusSesi(); if (examState.config) hapusIdentitas(examState.config.id); }
       alert(duplicate
         ? (_fmtAlreadySubmittedMsg(payload.nim, result) + ' Nilai kedua tidak disimpan.')
         : 'Server menolak penyimpanan hasil (' + (result.reason || result.message || 'status tidak diketahui') + '). Sesi lokal dipertahankan; muat ulang untuk mencoba kembali atau hubungi dosen/pengawas.');
@@ -4628,6 +4705,7 @@ async function sendWebhook(details, benar, salah, kosong, total, skor) {
     }
     _markDone();
     hapusSesi();
+    if (examState.config) hapusIdentitas(examState.config.id);
     return true;
   } catch (e) {
     console.error('Pengiriman hasil ke Google Sheets gagal:', e);
@@ -4714,7 +4792,43 @@ document.addEventListener('DOMContentLoaded', function () {
   examState.config = cfg;
   updateStudentBar();   // ← tampilkan bar sub-bab + link ID segera
   updateExamHeaders(cfg);  // header dengan MK, jenis, tanggal, sub-bab, jam
-  showScreen('screen-password');
+
+  // ── Auto-resume: lewati password + form identitas jika device INI sudah ────
+  // pernah berhasil klaim sesi ujian ini sebelumnya (mis. refresh/reload halaman).
+  // Identitas hanya tersimpan setelah klaim server sukses (lihat simpanIdentitas()
+  // di startExam()), jadi path ini TIDAK PERNAH aktif untuk mahasiswa yang belum
+  // pernah memulai ujian — alur password→identitas lama tetap berjalan seperti biasa.
+  var _autoId = muatIdentitas(cfg.id);
+  if (_autoId && _autoId.nim && _autoId.mk && !_sudahSelesai(_autoId.nim, _autoId.mk)) {
+    showScreen('screen-identity');
+    setTimeout(function() {
+      try {
+        var elNama = document.getElementById('f-nama');
+        var elNim = document.getElementById('f-nim');
+        var elOff  = document.getElementById('f-offering');
+        var elEmail = document.getElementById('f-email');
+        var elWa   = document.getElementById('f-wa');
+        if (elNama)  elNama.value  = _autoId.nama  || '';
+        if (elNim)   elNim.value   = _autoId.nim   || '';
+        if (elOff)   elOff.value   = _autoId.offering || '';
+        if (elEmail) elEmail.value = _autoId.email || '';
+        if (elWa)    elWa.value    = _autoId.wa    || '';
+        // f-mk diisi/dikunci oleh blok "Auto-fill dan lock field MK" di bawah
+      } catch(e) {}
+      startExam().then(function() {
+        // Jika server masih mencatat sesi lama sebagai aktif, startExam() di atas
+        // akan menampilkan prompt "Ambil Alih ke Device Ini" (tombol #btn-to) —
+        // klik otomatis karena ini terbukti device yang sama (identitas tersimpan
+        // lokal di device ini). Tombol & logikanya SAMA PERSIS dengan alur manual
+        // Ambil Alih yang sudah ada — tidak ada logika klaim baru yang ditambahkan.
+        var _bTO = document.getElementById('btn-to');
+        if (_bTO) _bTO.click();
+      });
+    }, 0);
+  } else {
+    if (_autoId) hapusIdentitas(cfg.id);  // identitas basi (ujian sudah selesai) → bersihkan
+    showScreen('screen-password');
+  }
 
   // ── Auto-fill dan lock field MK dari config link ──────────────────────────
   (function() {
