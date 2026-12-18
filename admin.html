@@ -119,6 +119,8 @@
               <option value="Kuis">Kuis</option>
               <option value="UTS">UTS</option>
               <option value="UAS">UAS</option>
+              <option value="Remedial">Remedial</option>
+              <option value="Coba">Coba</option>
             </select>
             <span class="input-group-text">ke-</span>
             <input type="number" id="g-jenisno" class="form-control" style="max-width:62px" value="1" min="1">
@@ -969,11 +971,17 @@ document.addEventListener('DOMContentLoaded', () => {
   // Load saved webhook URL
   const saved = localStorage.getItem(LS_PREFIX + 'webhook_url') || '';
   if (saved) document.getElementById('webhookUrl') && (document.getElementById('webhookUrl').value = saved);
+  // Tetap di dashboard saat halaman di-refresh, selama tab/browser belum ditutup
+  // (sessionStorage otomatis bersih saat tab ditutup — lebih aman dari localStorage permanen).
+  if (sessionStorage.getItem(LS_PREFIX + 'logged_in') === '1') {
+    _enterDashboard();
+  }
 });
 
 function _enterDashboard() {
   document.getElementById('loginWrapper').style.display = 'none';
   document.getElementById('dashboard').style.display = 'block';
+  sessionStorage.setItem(LS_PREFIX + 'logged_in', '1');
   renderMKPanel();
   renderLinkManager();
   loadGhSettingsFromStorage();
@@ -1032,6 +1040,7 @@ function doLogout() {
   document.getElementById('adminPwdInput').value = '';
   document.getElementById('loginError').style.display = 'none';
   document.getElementById('linkCard').style.display = 'none';
+  sessionStorage.removeItem(LS_PREFIX + 'logged_in');
 }
 
 async function changeAdminPwd() {
