@@ -588,7 +588,7 @@ SOAL_BANK['PBM.1.2'] = [
   { id:"5a", q:"Model paus: \\(a_{n+1}=a_n+0{,}0005(a_n-100)(1000-a_n)\\), \\(a_0=90\\). Hitunglah \\(a_1\\).", kunci:"85.45" },
   { id:"5f", q:"Model populasi paus dengan daya dukung \\(M\\) dan minimum kelangsungan hidup \\(m\\). Manakah persamaan beda yang tepat (\\(k=0{,}0005\\), \\(m=100\\), \\(M=1000\\))?", kunci:"paus", fixedOptions:FORMULA_POOL_PBM12 },
   // ── Soal 6: Konsentrasi obat ──────────────────────────────────────────
-  { id:"6a", q:"Konsentrasi obat meluruh \\(20\\%\\)/jam, \\(a_0=640\\) mg/L, efektif jika \\(>100\\) mg/L. Setelah berapa jam obat tidak lagi efektif?", kunci:"9jam" },
+  { id:"6a", q:"Konsentrasi obat meluruh \\(20\\%\\)/jam, \\(a_0=640\\) mg/L, efektif jika \\(>100\\) mg/L. Setelah berapa jam (bilangan bulat terkecil) obat tidak lagi efektif?", kunci:"9", tipe:'isian_numerik' },
   { id:"6f", q:"Obat meluruh \\(20\\%\\) per jam. Manakah persamaan beda untuk konsentrasi \\(a_{n+1}\\)?", kunci:"obat_luruh", fixedOptions:FORMULA_POOL_PBM12 },
   // ── Soal 7: Dosis 150 mg/jam ──────────────────────────────────────────
   { id:"7f", q:"Dosis \\(150\\) mg/jam, peluruhan \\(80\\%\\), \\(a_0=800\\). Manakah rumus eksplisit \\(a_n\\) yang tepat?", kunci:"dosis150", fixedOptions:FORMULA_POOL_PBM12 },
@@ -601,7 +601,7 @@ SOAL_BANK['PBM.1.2'] = [
   { id:"10n", q:"Model pendinginan: \\(T_{n+1}=T_n+0{,}12(25-T_n)\\), \\(T_0=5^\\circ\\text{C}\\). Hitunglah \\(T_3\\).", kunci:"11.37" },
   // ── Soal 11: Cipro (antibiotik) ───────────────────────────────────────
   { id:"11a", q:"Cipro dosis tunggal \\(500\\) mg, ginjal menyaring \\(\\frac{1}{3}\\) per hari. Manakah rumus \\(a_n\\) (sisa Cipro setelah \\(n\\) hari)?", kunci:"cipro_sin", fixedOptions:FORMULA_POOL_PBM12 },
-  { id:"11b", q:"Cipro \\(500\\) mg/hari, ginjal menyaring \\(\\frac{1}{3}\\) per hari. Berapakah konsentrasi kesetimbangan (<em>steady-state</em>)?", kunci:"1500mg" }
+  { id:"11b", q:"Cipro \\(500\\) mg/hari, ginjal menyaring \\(\\frac{1}{3}\\) per hari. Berapakah konsentrasi kesetimbangan (<em>steady-state</em>), dalam mg?", kunci:"1500", tipe:'isian_numerik' }
 ];
 
 
@@ -753,9 +753,9 @@ SOAL_BANK['PBM.1.3'] = [
   // ── Soal 10: Digoksin ─────────────────────────────────────────────────
   { id:"10a", q:"Digoksin: \\(a_{n+1}=0{,}69\\,a_n\\), \\(b=0\\). Berapakah nilai kesetimbangan \\(a^*\\)?", kunci:"0eq" },
   // ── Soal 11: Interval dosis ───────────────────────────────────────────
-  { id:"11a", q:"Obat meluruh \\(20\\%\\) per jam (\\(r=0{,}8\\)). Agar kadar tidak turun di bawah \\(50\\%\\) dosis awal, selang waktu antar dosis maksimal berapa jam?", kunci:"3jam" },
+  { id:"11a", q:"Obat meluruh \\(20\\%\\) per jam (\\(r=0{,}8\\)). Agar kadar tidak turun di bawah \\(50\\%\\) dosis awal, selang waktu antar dosis maksimal berapa jam (bilangan bulat)?", kunci:"3", tipe:'isian_numerik' },
   // ── Soal 12: Carbon dating ────────────────────────────────────────────
-  { id:"12a", q:"Hanya \\(1\\%\\) karbon-14 yang tersisa (\\(t_{1/2}=5700\\) tahun). Berapa usia benda tersebut?", kunci:"37870yr" },
+  { id:"12a", q:"Hanya \\(1\\%\\) karbon-14 yang tersisa (\\(t_{1/2}=5700\\) tahun). Berapa usia benda tersebut, dalam tahun (bulatkan ke bilangan bulat terdekat)?", kunci:"37870", tipe:'isian_numerik' },
   // ── Soal 13: Kabar burung 1000 karyawan ──────────────────────────────
   { id:"13a", q:"Kabar burung menyebar menurut model \\(r_{n+1}=r_n\\bigl[1+k(1000-n)\\bigr]\\), dengan \\(k=0{,}001\\), \\(r_0=4\\), dan \\(n\\) adalah banyaknya hari. Pada hari keberapa \\(r_n\\) pertama kali mencapai atau melewati 1000 (seluruh karyawan dianggap sudah mendengar)?", kunci:"8", tipe:'isian_numerik' },
   { id:"13f", q:"Manakah model persamaan beda yang tepat untuk penyebaran kabar di perusahaan 1000 karyawan (\\(k=0{,}001\\), \\(a_0=4\\))?", kunci:"fp_rb1", fixedOptions:FORMULA_POOL_PBM13 },
@@ -782,11 +782,41 @@ const ANSWER_POOL_PBM14 = [
 // Pool kesetimbangan sistem (pasangan koordinat)
 const EQ_POOL_PBM14 = [
   { key:"eq00",     latex:"(0,\\;0)" },
-  { key:"eq150200", latex:"(M^*,\\,O^*) = (150,\\;200)" },
-  { key:"pq100500", latex:"(P^*,\\,Q^*) = (100,\\;500)" },
+  { key:"eq150200", latex:"(150,\\;200)" },
+  { key:"pq100500", latex:"(100,\\;500)" },
   { key:"eq_kk",    latex:"\\left(\\dfrac{k_3}{k_4},\\;\\dfrac{k_1}{k_2}\\right)" },
-  { key:"eq200150", latex:"(M^*,\\,O^*) = (200,\\;150)" },
-  { key:"pq500100", latex:"(P^*,\\,Q^*) = (500,\\;100)" }
+  { key:"eq200150", latex:"(200,\\;150)" },
+  { key:"pq500100", latex:"(500,\\;100)" }
+];
+// Pool khusus Soal 3 (Trafalgar) — dipisah dari ANSWER_POOL_PBM14 supaya tidak
+// tercampur dengan jawaban Soal 9/10 (parameter SIR a/b), sesuai Aturan Langkah 4
+// ("tidak sejenis → fixedOptions per soal"). Distraktor = kesalahan hitung umum:
+// update sekuensial (bukan simultan), koefisien tertukar, salah jumlah iterasi.
+const F10_POOL_PBM14 = [
+  { key:"F10",      latex:"F(10)\\approx 0{,}33" },
+  { key:"F10_seq",  latex:"F(10)\\approx -0{,}93" },
+  { key:"F10_swap", latex:"F(10)\\approx 29{,}80" },
+  { key:"F10_n9",   latex:"F(10)\\approx 3{,}11" }
+];
+const B10_POOL_PBM14 = [
+  { key:"B10",      latex:"B(10)\\approx 18{,}43" },
+  { key:"B10_seq",  latex:"B(10)\\approx 20{,}29" },
+  { key:"B10_swap", latex:"B(10)\\approx -17{,}59" },
+  { key:"B10_n9",   latex:"B(10)\\approx 18{,}58" }
+];
+// Pool khusus Soal 9b/10a (parameter "a" model SIR) — dipisah dari parameter "b"
+// (Soal 9a) karena berbeda jenis/besaran, supaya tidak bisa ditebak dari bentuk opsi.
+const A_POOL_PBM14 = [
+  { key:"a141e3", latex:"a \\approx 1{,}41\\times10^{-3}" },
+  { key:"a261e3", latex:"a \\approx 2{,}61\\times10^{-3}" },
+  { key:"a150e3", latex:"a \\approx 1{,}50\\times10^{-3}" },
+  { key:"a200e3", latex:"a \\approx 2{,}00\\times10^{-3}" }
+];
+const B_POOL_PBM14 = [
+  { key:"b06",   latex:"b = 0{,}6" },
+  { key:"b04",   latex:"b = 0{,}4" },
+  { key:"b167",  latex:"b = 1{,}67" },
+  { key:"b0375", latex:"b = 0{,}375" }
 ];
 // Pool stabilitas
 const STAB_POOL_PBM14 = [
@@ -799,21 +829,21 @@ const STAB_POOL_PBM14 = [
 
 SOAL_BANK['PBM.1.4'] = [
   // ── Soal 3: Pertempuran Trafalgar ────────────────────────────────────
-  { id:"3a", q:"Pertempuran Trafalgar: \\(F(n+1)=F(n)-0{,}15B(n)\\), \\(B(n+1)=B(n)-0{,}05F(n)\\), \\(F(0)=33\\), \\(B(0)=27\\). Berapakah \\(F(10)\\)?", kunci:"F10" },
-  { id:"3b", q:"Pertempuran Trafalgar (kondisi sama). Berapakah \\(B(10)\\) (jumlah kapal Inggris yang tersisa)?", kunci:"B10" },
+  { id:"3a", q:"Pertempuran Trafalgar: \\(F(n+1)=F(n)-0{,}15B(n)\\), \\(B(n+1)=B(n)-0{,}05F(n)\\), \\(F(0)=33\\), \\(B(0)=27\\). Berapakah \\(F(10)\\)?", kunci:"F10", fixedOptions:F10_POOL_PBM14 },
+  { id:"3b", q:"Pertempuran Trafalgar: \\(F(n+1)=F(n)-0{,}15B(n)\\), \\(B(n+1)=B(n)-0{,}05F(n)\\), \\(F(0)=33\\), \\(B(0)=27\\). Berapakah \\(B(10)\\) (jumlah kapal Inggris yang tersisa)?", kunci:"B10", fixedOptions:B10_POOL_PBM14 },
   // ── Soal 4: Predator-Mangsa Burung Hantu dan Tikus ───────────────────
   { id:"4a", q:"Model predator-mangsa: \\(M_{n+1}=1{,}2M_n-0{,}001O_nM_n\\), \\(O_{n+1}=0{,}7O_n+0{,}002O_nM_n\\). Manakah kesetimbangan <strong>trivial</strong> \\((M^*,O^*)\\)?", kunci:"eq00", fixedOptions:EQ_POOL_PBM14 },
-  { id:"4b", q:"Model predator-mangsa (sama). Manakah kesetimbangan <strong>non-trivial</strong> \\((M^*,O^*)\\)?", kunci:"eq150200", fixedOptions:EQ_POOL_PBM14 },
+  { id:"4b", q:"Model predator-mangsa: \\(M_{n+1}=1{,}2M_n-0{,}001O_nM_n\\), \\(O_{n+1}=0{,}7O_n+0{,}002O_nM_n\\). Manakah kesetimbangan <strong>non-trivial</strong> \\((M^*,O^*)\\)?", kunci:"eq150200", fixedOptions:EQ_POOL_PBM14 },
   // ── Soal 6: Model Harga-Pasokan ──────────────────────────────────────
   { id:"6a", q:"Model harga-pasokan: \\(P_{n+1}=P_n-0{,}1(Q_n-500)\\), \\(Q_{n+1}=Q_n+0{,}2(P_n-100)\\). Manakah kesetimbangan \\((P^*,Q^*)\\)?", kunci:"pq100500", fixedOptions:EQ_POOL_PBM14 },
   { id:"6b", q:"Kesetimbangan model harga-pasokan memiliki nilai eigen \\(|\\lambda|=\\sqrt{1{,}02}\\approx1{,}01\\). Bagaimana sifat kestabilannya?", kunci:"tidak_stab", fixedOptions:STAB_POOL_PBM14 },
   // ── Soal 7: Serangga Kapuk dan Kumbang Kepik ─────────────────────────
   { id:"7a", q:"Model serangga kapuk-kumbang kepik: \\(C_{n+1}=(1+k_1-k_2B_n)C_n\\), \\(B_{n+1}=(1-k_3+k_4C_n)B_n\\). Manakah kesetimbangan <strong>non-trivial</strong>?", kunci:"eq_kk", fixedOptions:EQ_POOL_PBM14 },
   // ── Soal 9: Model SIR — estimasi parameter ───────────────────────────
-  { id:"9a", q:"Model SIR: \\(I(0)=5\\), \\(R(0)=0\\), \\(R(1)=3\\). Berapakah nilai parameter \\(b\\) (laju pemulihan)?", kunci:"b06" },
-  { id:"9b", q:"Model SIR: \\(S(0)=995\\), \\(I(0)=5\\), \\(S(1)=988\\). Berapakah nilai parameter \\(a\\) (laju penularan)?", kunci:"a141e3" },
+  { id:"9a", q:"Model SIR: \\(I(0)=5\\), \\(R(0)=0\\), \\(R(1)=3\\). Berapakah nilai parameter \\(b\\) (laju pemulihan)?", kunci:"b06", fixedOptions:B_POOL_PBM14 },
+  { id:"9b", q:"Model SIR: \\(S(0)=995\\), \\(I(0)=5\\), \\(S(1)=988\\). Berapakah nilai parameter \\(a\\) (laju penularan)?", kunci:"a141e3", fixedOptions:A_POOL_PBM14 },
   // ── Soal 10: Variasi Parameter SIR ───────────────────────────────────
-  { id:"10a", q:"Model SIR (variasi): \\(I(0)=5\\), \\(I(1)=15\\), \\(N=1000\\), \\(b=0{,}6\\). Berapakah nilai \\(a\\)?", kunci:"a261e3" }
+  { id:"10a", q:"Model SIR (variasi): \\(I(0)=5\\), \\(I(1)=15\\), \\(N=1000\\), \\(b=0{,}6\\). Berapakah nilai \\(a\\)?", kunci:"a261e3", fixedOptions:A_POOL_PBM14 }
 ];
 
 
@@ -2706,7 +2736,7 @@ SOAL_BANK['PBM.4.1'] = [
       { key:"LS41_1aB", latex:"1{,}3970" },
       { key:"LS41_1aC", latex:"0{,}1920" }
     ]},
-  { id:2, q:"Data Bornstein yang sama (lihat soal sebelumnya):<div style='overflow-x:auto;margin:8px 0'><table style='border-collapse:collapse;border:1px solid #999;font-size:0.95em'><tr><th style='border:1px solid #999;padding:3px 6px'>Lokasi</th><th style='border:1px solid #999;padding:3px 6px'>Brno</th><th style='border:1px solid #999;padding:3px 6px'>Praha</th><th style='border:1px solid #999;padding:3px 6px'>Corte</th><th style='border:1px solid #999;padding:3px 6px'>Bastia</th><th style='border:1px solid #999;padding:3px 6px'>Munich</th><th style='border:1px solid #999;padding:3px 6px'>Psychro</th><th style='border:1px solid #999;padding:3px 6px'>Itea</th><th style='border:1px solid #999;padding:3px 6px'>Iraklion</th><th style='border:1px solid #999;padding:3px 6px'>Athena</th><th style='border:1px solid #999;padding:3px 6px'>Safed</th><th style='border:1px solid #999;padding:3px 6px'>Dimona</th><th style='border:1px solid #999;padding:3px 6px'>Netanya</th><th style='border:1px solid #999;padding:3px 6px'>Yerusalem</th><th style='border:1px solid #999;padding:3px 6px'>New Haven</th><th style='border:1px solid #999;padding:3px 6px'>Brooklyn</th></tr><tr><td style='border:1px solid #999;padding:3px 6px;text-align:center'>Populasi P</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>341.948</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>1.092.759</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5.491</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>49.375</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>1.340.000</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>365</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2.500</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>78.200</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>867.023</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>14.000</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>23.700</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>70.700</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>304.500</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>138.000</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2.602.000</td></tr><tr><td style='border:1px solid #999;padding:3px 6px;text-align:center'>Kecepatan V (ft/s)</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,81</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,88</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,31</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,90</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,62</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2,76</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2,27</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,85</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,21</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,70</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,27</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,31</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,42</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,39</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,05</td></tr></table></div>Dicocokkan ke model \\(V=CP^a\\) via transformasi log-log. Konstanta \\(C=\\)...",
+  { id:2, q:"Data Bornstein (populasi \\(P\\) dan kecepatan jalan \\(V\\), 15 kota):<div style='overflow-x:auto;margin:8px 0'><table style='border-collapse:collapse;border:1px solid #999;font-size:0.95em'><tr><th style='border:1px solid #999;padding:3px 6px'>Lokasi</th><th style='border:1px solid #999;padding:3px 6px'>Brno</th><th style='border:1px solid #999;padding:3px 6px'>Praha</th><th style='border:1px solid #999;padding:3px 6px'>Corte</th><th style='border:1px solid #999;padding:3px 6px'>Bastia</th><th style='border:1px solid #999;padding:3px 6px'>Munich</th><th style='border:1px solid #999;padding:3px 6px'>Psychro</th><th style='border:1px solid #999;padding:3px 6px'>Itea</th><th style='border:1px solid #999;padding:3px 6px'>Iraklion</th><th style='border:1px solid #999;padding:3px 6px'>Athena</th><th style='border:1px solid #999;padding:3px 6px'>Safed</th><th style='border:1px solid #999;padding:3px 6px'>Dimona</th><th style='border:1px solid #999;padding:3px 6px'>Netanya</th><th style='border:1px solid #999;padding:3px 6px'>Yerusalem</th><th style='border:1px solid #999;padding:3px 6px'>New Haven</th><th style='border:1px solid #999;padding:3px 6px'>Brooklyn</th></tr><tr><td style='border:1px solid #999;padding:3px 6px;text-align:center'>Populasi P</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>341.948</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>1.092.759</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5.491</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>49.375</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>1.340.000</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>365</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2.500</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>78.200</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>867.023</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>14.000</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>23.700</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>70.700</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>304.500</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>138.000</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2.602.000</td></tr><tr><td style='border:1px solid #999;padding:3px 6px;text-align:center'>Kecepatan V (ft/s)</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,81</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,88</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,31</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,90</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,62</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2,76</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>2,27</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,85</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,21</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,70</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>3,27</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,31</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,42</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>4,39</td><td style='border:1px solid #999;padding:3px 6px;text-align:center'>5,05</td></tr></table></div>Dicocokkan ke model \\(V=CP^a\\) via transformasi log-log. Konstanta \\(C=\\)...",
     kunci:"LS41_1C",
     fixedOptions:[
       { key:"LS41_1C", latex:"1{,}3970" },
