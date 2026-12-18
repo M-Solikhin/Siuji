@@ -3519,7 +3519,7 @@ function getHtmlForKey(soalObj, key) {
 // Format "PBM.1.1" → "Pemodelan 1.1", "15.1" → "15.1" (Kalkulus sudah jelas dari MK)
 function _formatSb(sb) {
   if (!sb) return '-';
-  if (sb.startsWith('PBM.')) return 'Pemodelan ' + sb.slice(4);
+  if (sb.startsWith('PBM.')) return sb.slice(4);
   return sb;
 }
 
