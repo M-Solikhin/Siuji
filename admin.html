@@ -239,7 +239,7 @@
         <span>⚙️ Konfigurasi Webhook Google Sheets</span>
         <span id="webhookToggleIcon">▼</span>
       </div>
-      <div id="webhookBody" class="card-body">
+      <div id="webhookBody" class="card-body" style="display:none">
         <div class="row g-3 mb-3">
           <div class="col-12">
             <label class="form-label small fw-semibold">URL Google Apps Script (doPost endpoint)</label>
@@ -1301,7 +1301,7 @@ function openLink() {
 }
 
 /* ===== WEBHOOK ===== */
-let webhookOpen = true;
+let webhookOpen = false;  // default tersembunyi — jarang dibuka, bikin halaman penuh sesak
 function toggleWebhook() {
   webhookOpen = !webhookOpen;
   document.getElementById('webhookBody').style.display = webhookOpen ? 'block' : 'none';
