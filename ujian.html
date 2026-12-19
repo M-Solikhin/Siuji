@@ -3523,6 +3523,46 @@ function _formatSb(sb) {
   return sb;
 }
 
+// Format tanggal/jam ke WIB (Asia/Jakarta) terlepas dari zona waktu device mahasiswa —
+// dipakai untuk field yang direkam ke sheet Rekap supaya dosen tidak perlu konversi manual.
+function _fmtWIB(d) {
+  try {
+    var dt = (d instanceof Date) ? d : new Date(d);
+    var parts = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).formatToParts(dt);
+    var map = {};
+    parts.forEach(function(p) { map[p.type] = p.value; });
+    return map.day + '/' + map.month + '/' + map.year + ' ' + map.hour + ':' + map.minute + ':' + map.second + ' WIB';
+  } catch (e) { return (d instanceof Date ? d : new Date(d)).toISOString(); }
+}
+
+// ─── Deteksi "dugaan gangguan teknis" (catat saja, tidak mengubah timer/durasi) ───
+// Ambang batas: gap >2 menit antara komunikasi terakhir ke server dan sekarang,
+// dianggap cukup signifikan untuk dicatat (bukan sekadar jeda jaringan wajar).
+var GAP_THRESHOLD_MS = 2 * 60 * 1000;
+
+// Dipanggil saat resume sesi (claim_exam): bandingkan "terakhir tersimpan di server"
+// (lintas-device, otomatis menangkap jeda pindah device juga) vs sekarang.
+function _maybeGap(lastSavedAt) {
+  if (!lastSavedAt) return [];
+  var gapMs = Date.now() - lastSavedAt;
+  if (gapMs > GAP_THRESHOLD_MS) {
+    return [{ start: lastSavedAt, end: Date.now(), durasi_detik: Math.round(gapMs / 1000) }];
+  }
+  return [];
+}
+
+function _buildGapSummary(gaps) {
+  if (!Array.isArray(gaps) || gaps.length === 0) return '';
+  return gaps.map(function(g) {
+    var mins = Math.round(((g.durasi_detik || 0) / 60) * 10) / 10;
+    return _fmtWIB(g.start) + ' s/d ' + _fmtWIB(g.end) + ' (\u00b1' + mins + ' menit)';
+  }).join(' | ');
+}
+
 // Inferensi MK dari sub-bab ID (fallback jika cfg.mk tidak ada)
 function _mkFromSb(sb) {
   if (!sb) return '';
@@ -3806,7 +3846,19 @@ var _saveTimer = null;
 function startSessionPolling() {
   stopSessionPolling();
   if (!examState.config || !examState.config.w || !examState.sessionToken) return;
+  examState._lastPollTick = Date.now();
   _pollTimer = setInterval(function() {
+    // Deteksi gap: kalau interval 10-detik ini telat jalan jauh lebih lama dari semestinya
+    // (tab di-suspend, device sleep, dsb — bukan soal koneksi, murni JS berhenti sejenak),
+    // catat sebagai dugaan gangguan. Tidak memengaruhi timer/durasi ujian.
+    var _nowTick  = Date.now();
+    var _tickGap  = _nowTick - (examState._lastPollTick || _nowTick);
+    examState._lastPollTick = _nowTick;
+    if (_tickGap > GAP_THRESHOLD_MS) {
+      if (!Array.isArray(examState.gaps)) examState.gaps = [];
+      examState.gaps.push({ start: _nowTick - _tickGap, end: _nowTick, durasi_detik: Math.round(_tickGap / 1000) });
+      debouncedSaveProgress();
+    }
     var cfg = examState.config;
     var st  = examState.student;
     if (!cfg || !st) return;
@@ -3875,7 +3927,8 @@ function saveProgressNow() {
       device_ids:     examState.deviceIds || [],
       device_types:   examState.deviceTypes || [],
       start_time:     examState.startTime || Date.now(),
-      violations:     examState.violations || []
+      violations:     examState.violations || [],
+      gaps:           examState.gaps || []
     }),
     keepalive: true
   }).catch(function() {});
@@ -4065,6 +4118,7 @@ async function startExam() {
   examState.deviceSwitches = 0;
   examState.deviceIds      = [];
   examState.deviceTypes    = [];
+  examState.gaps           = [];
   // Prioritas restore: (1) Ambil Alih no-reload > (2) server progress > (3) popup localStorage
   if (_pendingClaim && _pendingClaim.progress) {
     var pcp = _pendingClaim.progress;
@@ -4080,6 +4134,7 @@ async function startExam() {
     examState.deviceSwitches = (pcp.device_switches || 0) + (_sameDevPcp ? 0 : 1);
     examState.deviceIds      = _pcpIds.concat([getDeviceId()]);
     examState.deviceTypes    = (pcp.device_types || []).concat([detectDeviceType()]);
+    examState.gaps           = (pcp.gaps || []).concat(_maybeGap(pcp.last_saved_at));
     hapusSesi();  // hapus sesi localStorage stale milik device ini agar popup resume tidak timpa progress hasil Ambil Alih
   } else if (_serverProgress) {
     var sp = _serverProgress;
@@ -4095,6 +4150,7 @@ async function startExam() {
     examState.deviceSwitches = (sp.device_switches || 0) + (_sameDevSp ? 0 : 1);
     examState.deviceIds      = _spIds.concat([getDeviceId()]);
     examState.deviceTypes    = (sp.device_types || []).concat([detectDeviceType()]);
+    examState.gaps           = (sp.gaps || []).concat(_maybeGap(sp.last_saved_at));
     hapusSesi();  // hapus sesi localStorage stale agar popup resume tidak tampil dengan data lama
   } else {
     // Fresh start: device pertama
@@ -4681,8 +4737,8 @@ async function sendWebhook(details, benar, salah, kosong, total, skor) {
   const payload = {
     type:           'submit_exam',
     session_token:  examState.sessionToken || '',
-    waktu_mulai:    new Date(examState.startTime).toISOString(),
-    waktu_selesai:  new Date(selesai).toISOString(),
+    waktu_mulai:    _fmtWIB(examState.startTime),
+    waktu_selesai:  _fmtWIB(selesai),
     durasi_hms: (function() {
       var s = Math.round((selesai - examState.startTime) / 1000);
       var h = Math.floor(s / 3600);
@@ -4714,7 +4770,9 @@ async function sendWebhook(details, benar, salah, kosong, total, skor) {
     device_count:   new Set(examState.deviceIds || []).size || 1,
     device_type_history:      _buildDeviceTypeHistory(examState.deviceIds, examState.deviceTypes).join(' \u2192 '),
     device_type_history_json: JSON.stringify(examState.deviceTypes || []),
-    device_type_now:          detectDeviceType()
+    device_type_now:          detectDeviceType(),
+    gangguan_history:         _buildGapSummary(examState.gaps),
+    gangguan_json:            JSON.stringify(examState.gaps || [])
   };
 
   try {

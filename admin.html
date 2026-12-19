@@ -103,6 +103,7 @@
         </thead>
         <tbody id="subbab-tbody"></tbody>
       </table>
+      <div class="px-3 py-2 border-top bg-light small fw-semibold" id="total-soal-display"></div>
     </div>
   </div>
 
@@ -651,10 +652,15 @@ function doPost(e) {
           <th style="width:2.5rem">#</th>
           <th>Label & MK</th>
           <th>Sub-bab (soal)</th>
+          <th style="width:4.5rem">Total Soal</th>
+          <th style="width:9rem">Password</th>
+          <th style="width:9rem">Waktu Mulai</th>
+          <th style="width:5rem">Durasi</th>
+          <th style="width:9rem">Waktu Berakhir</th>
           <th>Dibuat</th>
           <th style="width:6rem">Status</th>
           <th style="width:8rem">Diblokir Pada</th>
-          <th style="width:14rem">Aksi</th>
+          <th style="width:16rem">Aksi</th>
         </tr>
       </thead>
       <tbody id="lmTableBody"></tbody>
@@ -1127,7 +1133,7 @@ function renderSubbabTable() {
       <td>
         <input type="number" class="form-control form-control-sm sb-n" data-id="${sbId}"
                value="${defN}" min="1" max="${sbInfo.totalSoal}"
-               ${!hasSeq ? 'disabled' : ''}>
+               ${!hasSeq ? 'disabled' : ''} oninput="updateGenBtn()">
         <div class="form-text small">maks ${sbInfo.totalSoal}</div>
       </td>
       <td class="align-middle small text-muted">${sbInfo.totalSoal}</td>
@@ -1140,6 +1146,15 @@ function updateGenBtn() {
   const checked = document.querySelectorAll('.sb-check:checked').length;
   const btn = document.getElementById('btn-generate');
   const hint = document.getElementById('gen-hint');
+  // Total soal dipilih (live) — dijumlah dari semua sub-bab yang dicentang,
+  // supaya tidak perlu dihitung manual.
+  let totalSoal = 0;
+  document.querySelectorAll('.sb-check:checked').forEach(function(chk) {
+    const nEl = document.querySelector(`.sb-n[data-id="${chk.value}"]`);
+    totalSoal += nEl ? (+nEl.value || 0) : 0;
+  });
+  const totalEl = document.getElementById('total-soal-display');
+  if (totalEl) totalEl.textContent = checked > 0 ? ('📊 Total soal dipilih: ' + totalSoal) : '';
   if (!btn) return;
   if (checked === 0) {
     btn.textContent = '🔗 Generate Link Ujian';
@@ -1247,7 +1262,7 @@ async function generateLinkUjian() {
   saveLinkToHistory({ id: examId, label: jenisLabel, mk,
     sb:  sbsArr.length === 1 ? sbsArr[0].sb : null,
     sbs: sbsArr.length >  1 ? sbsArr        : null,
-    n: totalN, d: dur, ts: Date.now(), url: link, blocked: false });
+    n: totalN, d: dur, ts: Date.now(), url: link, blocked: false, pwd: pwd });
   // ── Generate QR code ──
   const _fmtSbQR = sb => sb && sb.startsWith('PBM.') ? sb.slice(4) : sb;
   const _fmtDT = function(d) {
@@ -1338,6 +1353,18 @@ function saveLinkToHistory(linkData) {
   renderLinkManager();
 }
 
+// Decode config dari URL sebuah link riwayat — dipakai untuk menampilkan
+// Waktu Mulai/Durasi/Waktu Berakhir tanpa perlu menyimpan field terpisah
+// (berlaku untuk SEMUA link, lama maupun baru, karena datanya memang sudah
+// tertanam di URL sejak link dibuat).
+function _decodeCfgFromUrl(url) {
+  try {
+    const hash = url && url.includes('#config=') ? url.split('#config=')[1] : '';
+    if (!hash) return null;
+    return JSON.parse(atob(decodeURIComponent(hash)));
+  } catch (e) { return null; }
+}
+
 function renderLinkManager() {
   const card  = document.getElementById('linkManagerCard');
   const tbody = document.getElementById('lmTableBody');
@@ -1347,28 +1374,46 @@ function renderLinkManager() {
   card.style.display = '';
 
   const _fmtSb = sb => sb && sb.startsWith('PBM.') ? sb.slice(4) : (sb || '—');
+  const _fmtDT = dt => new Date(dt).toLocaleString('id-ID', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
   tbody.innerHTML = hist.map((lk, i) => {
     const sbLabel = lk.sbs
       ? lk.sbs.map(s => _fmtSb(s.sb) + '(' + s.n + ')').join('<br>')
       : (_fmtSb(lk.sb) + (lk.n ? ' (' + lk.n + ' soal)' : ''));
-    const tgl = lk.ts
-      ? new Date(lk.ts).toLocaleString('id-ID', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
-      : '—';
+    const tgl = lk.ts ? _fmtDT(lk.ts) : '—';
     const badge = lk.blocked
       ? '<span class="badge bg-danger">🔴 Blokir</span>'
       : '<span class="badge bg-success">🟢 Aktif</span>';
-    const blockedAtStr = lk.blockedAt
-      ? new Date(lk.blockedAt).toLocaleString('id-ID', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})
-      : '—';
+    const blockedAtStr = lk.blockedAt ? _fmtDT(lk.blockedAt) : '—';
     const blockBtn = lk.blocked
       ? `<button class="btn btn-xs btn-outline-success" onclick="toggleBlockLink('${lk.id}')" title="Aktifkan kembali">✓ Aktifkan</button>`
       : `<button class="btn btn-xs btn-outline-danger"  onclick="toggleBlockLink('${lk.id}')" title="Blokir link">🔒 Blokir</button>`;
+
+    // ── Waktu Mulai / Durasi / Waktu Berakhir (didekode dari URL) ──
+    const cfgDecoded = _decodeCfgFromUrl(lk.url);
+    const waktuMulaiStr   = cfgDecoded && cfgDecoded.start ? _fmtDT(cfgDecoded.start) : 'langsung aktif';
+    const durasiStr       = cfgDecoded && Number(cfgDecoded.d) > 0 ? Number(cfgDecoded.d) + ' mnt' : 'tanpa batas';
+    const waktuBerakhirStr = cfgDecoded && cfgDecoded.exp ? _fmtDT(cfgDecoded.exp) : 'tanpa batas';
+
+    // ── Password (plaintext, hanya tersedia untuk link yang dibuat setelah fitur ini aktif) ──
+    const pwdDisplay = (typeof lk.pwd === 'undefined') ? 'tidak tercatat' : (lk.pwd || '(kosong)');
+
     return `<tr class="${lk.blocked ? 'table-secondary text-muted' : ''}" data-id="${lk.id}">
       <td class="text-center"><input type="checkbox" class="lm-row-chk form-check-input" data-id="${lk.id}" onclick="lmUpdateBulkBtn()"></td>
       <td class="text-muted small">${hist.length - i}</td>
       <td><strong>${lk.label || '—'}</strong><br><small class="text-muted">${lk.mk || ''}</small></td>
       <td class="small">${sbLabel}</td>
+      <td class="small text-center">${lk.n || '—'}</td>
+      <td class="small">
+        <span id="lm-pwd-${lk.id}" data-masked="true">••••••••</span>
+        <div class="d-flex gap-1 mt-1">
+          <button class="btn btn-xs btn-outline-secondary" onclick="toggleShowPwd('${lk.id}')" title="Lihat/sembunyikan password">👁</button>
+          <button class="btn btn-xs btn-outline-warning" onclick="editPasswordLink('${lk.id}')" title="Edit password">🔑</button>
+        </div>
+      </td>
+      <td class="small text-muted">${waktuMulaiStr}</td>
+      <td class="small text-muted">${durasiStr}</td>
+      <td class="small text-muted">${waktuBerakhirStr}</td>
       <td class="small text-muted">${tgl}</td>
       <td>${badge}</td>
       <td class="small text-muted">${blockedAtStr}</td>
@@ -1384,6 +1429,51 @@ function renderLinkManager() {
     </tr>`;
   }).join('');
   lmUpdateBulkBtn();
+}
+
+// Tampilkan/sembunyikan password di tabel (default tersamar demi keamanan layar).
+function toggleShowPwd(id) {
+  const el = document.getElementById('lm-pwd-' + id);
+  if (!el) return;
+  const isMasked = el.dataset.masked !== 'false';
+  if (isMasked) {
+    const lk = getLinkHistory().find(h => h.id === id);
+    el.textContent = (lk && typeof lk.pwd !== 'undefined') ? (lk.pwd || '(kosong)') : 'tidak tercatat';
+    el.dataset.masked = 'false';
+  } else {
+    el.textContent = '••••••••';
+    el.dataset.masked = 'true';
+  }
+}
+
+// Edit password sebuah link: hitung ulang hash, buat URL baru (menimpa baris yang sama).
+// PENTING: link yang SUDAH dibagikan ke mahasiswa tetap pakai password LAMA (URL lama di
+// tangan mereka tidak berubah) — hanya link yang disalin ulang SETELAH edit ini yang
+// memakai password baru. Lihat juga tombol Salin Link/Salin QR untuk membagikan ulang.
+async function editPasswordLink(id) {
+  const lk = getLinkHistory().find(h => h.id === id);
+  if (!lk || !lk.url) { showToast('Link tidak ditemukan', 'warning'); return; }
+  const current = typeof lk.pwd !== 'undefined' ? lk.pwd : '';
+  const newPwd = prompt('Password baru untuk link ini (kosongkan untuk menghapus password):', current);
+  if (newPwd === null) return; // batal
+
+  const cfg = _decodeCfgFromUrl(lk.url);
+  if (!cfg) { showToast('Gagal decode URL link', 'danger'); return; }
+
+  cfg.p = newPwd ? await sha256(newPwd) : '';
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+  const baseUrl = lk.url.split('#config=')[0];
+  const newUrl  = baseUrl + '#config=' + encodeURIComponent(encoded);
+
+  const hist = getLinkHistory();
+  const idx  = hist.findIndex(h => h.id === id);
+  if (idx >= 0) {
+    hist[idx].url = newUrl;
+    hist[idx].pwd = newPwd;
+    setLinkHistory(hist);
+  }
+  showToast('✅ Password diperbarui. Link lama yang sudah dibagikan tetap pakai password lama — salin ulang link/QR untuk membagikan password baru.', 'success');
+  renderLinkManager();
 }
 
 function copyLinkHistory(id) {
@@ -1813,7 +1903,9 @@ function editWaktuLink(id) {
         <h6 class="fw-bold mb-3">⏰ Edit Waktu Link <small class="text-muted">${lk.label || ''}</small></h6>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Waktu Mulai <span class="text-muted">(kosong = aktif langsung)</span></label>
-          <input type="datetime-local" id="lm-edit-start" class="form-control form-control-sm" value="${curStart}">
+          <input type="datetime-local" id="lm-edit-start" class="form-control form-control-sm" value="${curStart}"
+                 data-durasi="${Number(cfg.d) || 0}" onchange="_syncEditExpFromStart()">
+          <div class="form-text">Ubah Waktu Mulai → Waktu Berakhir otomatis menyesuaikan (durasi ujian + 1 jam)</div>
         </div>
         <div class="mb-3">
           <label class="form-label small fw-semibold">Waktu Berakhir <span class="text-muted">(kosong = tidak ada batas)</span></label>
@@ -1832,6 +1924,20 @@ function editWaktuLink(id) {
       </div>
     </div>`;
   document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
+
+// Saat Waktu Mulai diubah manual di modal Edit Waktu, Waktu Berakhir otomatis
+// menyesuaikan = Waktu Mulai + durasi ujian + 1 jam (buffer antisipasi kendala
+// teknis mahasiswa saat MEMBUKA link — lihat catatan di SOP). Hanya terpicu saat
+// admin benar-benar mengubah Waktu Mulai, tidak saat modal pertama kali dibuka.
+function _syncEditExpFromStart() {
+  const startEl = document.getElementById('lm-edit-start');
+  const expEl   = document.getElementById('lm-edit-exp');
+  if (!startEl || !expEl || !startEl.value) return;
+  const durasiMin = Number(startEl.dataset.durasi) || 0;
+  const startDate = new Date(startEl.value);
+  const bufferMs  = (durasiMin * 60000) + (60 * 60000); // durasi + 1 jam
+  expEl.value = _toLocalISO(new Date(startDate.getTime() + bufferMs));
 }
 
 function _applyEditWaktu(id) {
