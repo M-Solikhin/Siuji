@@ -145,7 +145,7 @@
             <label class="form-label small fw-semibold mb-0" for="use-start"
               style="cursor:pointer">⏰ Aktifkan Waktu Mulai</label>
           </div>
-          <input type="datetime-local" id="g-start" class="form-control form-control-sm" disabled>
+          <input type="datetime-local" id="g-start" class="form-control form-control-sm" disabled onchange="_syncGenExpFromStart()">
           <div class="form-text">Tidak dicentang = link langsung aktif saat dibagikan</div>
         </div>
         <div class="col-sm-6">
@@ -1750,6 +1750,30 @@ function _toLocalISO(date) {
   return `${date.getFullYear()}-${p(date.getMonth()+1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}`;
 }
 
+// Buffer waktu berakhir standar = durasi ujian (g-dur) + 1 jam — dipakai di SEMUA
+// titik auto-isi Waktu Berakhir di form generate link (edit manual Waktu Mulai,
+// toggle checkbox pertama kali, maupun saat centang sub-bab), supaya konsisten.
+function _durasiBufferMs() {
+  const durEl = document.getElementById('g-dur');
+  const durasiMin = durEl ? (Number(durEl.value) || 0) : 0;
+  return (durasiMin * 60000) + (60 * 60000); // durasi + 1 jam
+}
+
+// Saat Waktu Mulai (form generate link) diubah MANUAL, Waktu Berakhir otomatis
+// menyesuaikan = Waktu Mulai + durasi ujian (g-dur) + 1 jam buffer — sama persis
+// logikanya dengan auto-sync di modal Edit Waktu (lihat _syncEditExpFromStart).
+// Tidak melakukan apa-apa jika Waktu Berakhir sedang tidak diaktifkan (use-exp off).
+function _syncGenExpFromStart() {
+  const startEl = document.getElementById('g-start');
+  const expEl   = document.getElementById('g-exp');
+  const expCb   = document.getElementById('use-exp');
+  if (!startEl || !expEl || !startEl.value) return;
+  if (expCb && !expCb.checked) return;
+  const startDate = new Date(startEl.value);
+  expEl.value = _toLocalISO(new Date(startDate.getTime() + _durasiBufferMs()));
+  saveGlobalConfig();
+}
+
 function toggleTimeField(which) {
   const cbId    = which === 'start' ? 'use-start' : 'use-exp';
   const inputId = which === 'start' ? 'g-start'   : 'g-exp';
@@ -1763,17 +1787,17 @@ function toggleTimeField(which) {
       const now   = new Date();
       if (which === 'start') {
         input.value = _toLocalISO(now);
-        // Update exp default = start + 3 jam (jika exp belum diisi)
+        // Update exp default = start + durasi + 1 jam (jika exp belum diisi)
         const expCb  = document.getElementById('use-exp');
         const expEl  = document.getElementById('g-exp');
         if (expCb && expCb.checked && expEl && !expEl.value) {
-          expEl.value = _toLocalISO(new Date(now.getTime() + 3 * 3600000));
+          expEl.value = _toLocalISO(new Date(now.getTime() + _durasiBufferMs()));
         }
       } else {
-        // exp: gunakan nilai start (jika ada) + 3 jam, atau now + 3 jam
+        // exp: gunakan nilai start (jika ada) + durasi + 1 jam, atau now + durasi + 1 jam
         const startEl = document.getElementById('g-start');
         const base    = startEl && startEl.value ? new Date(startEl.value) : now;
-        input.value   = _toLocalISO(new Date(base.getTime() + 3 * 3600000));
+        input.value   = _toLocalISO(new Date(base.getTime() + _durasiBufferMs()));
       }
     }
   } else {
@@ -2022,7 +2046,7 @@ function refreshTimeDefaults() {
   if (cbExp && cbExp.checked && inExp) {
     var base = (cbStart && cbStart.checked && inStart && inStart.value)
       ? new Date(inStart.value) : new Date();
-    inExp.value = _toLocalISO(new Date(base.getTime() + 3 * 3600000));
+    inExp.value = _toLocalISO(new Date(base.getTime() + _durasiBufferMs()));
   }
   saveGlobalConfig();
 }
