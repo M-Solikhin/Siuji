@@ -100,7 +100,7 @@ var PESAN = {
   sesi_habis: 'Sesi login habis. Silakan masuk lagi.', nim_format: 'NIM harus 12 digit angka.', pin_format: 'PIN harus 4 digit angka.',
   data_salah: 'Data salah. NIM, nama, atau offering tidak sesuai dengan data dosen. Periksa kembali isian Anda.',
   masa_tutup: 'Masa sanggah untuk kelas Anda sedang ditutup.', sudah_terdaftar: 'NIM ini sudah punya PIN. Gunakan "Sudah punya PIN". Lupa PIN? Hubungi dosen untuk reset.',
-  email_tidak_valid: 'Email harus berakhiran @students.um.ac.id dan memuat NIM atau nama Anda.', hp_format: 'No. WhatsApp harus diawali 08 dan terdiri dari 10 sampai 15 angka.',
+  email_tidak_valid: 'Email harus berakhiran @students.um.ac.id serta memuat potongan nama dan potongan NIM Anda. Periksa lagi penulisannya.', hp_format: 'No. WhatsApp harus diawali 08 dan terdiri dari 10 sampai 15 angka.',
   pin_beda: 'Kedua PIN belum sama.', login_salah: 'NIM, email, atau PIN salah. Jika belum pernah mendaftar, pilih "Pertama kali".',
   jumlah_soal: 'Jumlah soal bonus harus 1 sampai 10.', poin_tidak_valid: 'Poin harus bilangan bulat 0 sampai 100, dan poin seharusnya lebih besar dari poin yang didapat.',
   komentar_kosong: 'Komentar wajib diisi untuk semua soal bonus.', komentar_panjang: 'Komentar maksimal 500 karakter.',
@@ -201,7 +201,7 @@ function layarMasuk(teks) {
   header(periodeInfo());
   tampil('<div class="card">' + tab('masuk') +
     '<div><label for="nim">NIM</label><input id="nim" inputmode="numeric" maxlength="12" autocomplete="off" value="' + esc(M.nim) + '"></div>' +
-    '<div><label for="email">Email students</label><input id="email" type="email" autocomplete="off" placeholder="nama.nim@students.um.ac.id"></div>' + kolomPin('pin', 'PIN 4 digit') +
+    '<div><label for="email">Email students</label><input id="email" type="email" autocomplete="off" placeholder="nama.potonganNIM@students.um.ac.id"></div>' + kolomPin('pin', 'PIN 4 digit') +
     '<div class="kotak merah" id="err" role="alert">' + esc(teks) + '</div><button class="utama penuh" id="go">Masuk</button></div>' + kakiLogin, 'sempit');
   pasangTab(); pasangPin(); masukEnter('go');
   $('nim').oninput = hanyaNim;
@@ -257,7 +257,7 @@ function layarDaftar(teks) {
 function layarAkun() {
   tampil('<div class="card">' + tab('daftar') +
     '<div class="kotak hijau">Data sesuai: <b>' + esc(calon.nama) + '</b>, ' + esc(calon.nim) + ', ' + esc(calon.mk) + ' offering ' + esc(calon.offering) + '.</div>' +
-    '<div><label for="email">Email students</label><input id="email" type="email" autocomplete="off" placeholder="nama.nim@students.um.ac.id"></div>' +
+    '<div><label for="email">Email students</label><input id="email" type="email" autocomplete="off" placeholder="nama.potonganNIM@students.um.ac.id"></div>' +
     '<div><label for="wa">No. WhatsApp</label><input id="wa" type="tel" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="08xxxxxxxxxx"><p class="ket">Angka saja. Awalan 08 terisi otomatis.</p></div>' +
     kolomPin('pin', 'Buat PIN 4 digit') + kolomPin('pin2', 'Ulangi PIN') + '<p class="ket" id="info-pin" role="status">Ketik PIN yang sama sekali lagi.</p>' +
     '<div class="kotak merah" id="err" role="alert"></div><button class="utama penuh" id="go">Daftar dan masuk</button><button class="penuh" id="ubah">Ubah data</button></div>', 'sempit');
