@@ -61,6 +61,7 @@ th,td{padding:10px;border-bottom:1px solid var(--garis);text-align:left;vertical
 thead th{color:var(--abu);font-weight:600;font-size:13px}
 tbody th{font-weight:500}
 tbody tr:last-child>*{border-bottom:0}
+th button.urut:hover{text-decoration:underline}
 th button.urut{border:0;background:none;padding:0;min-height:32px;font-weight:600;color:inherit;white-space:nowrap}
 .pilih tbody tr{cursor:pointer}
 .pilih tbody tr:hover{background:var(--bg)}
@@ -511,8 +512,11 @@ function gambarDaftar() {
   var f = D.f, l = D.data.ajuan.filter(function (a) { return (!f.mk || a.label === f.mk) && (!f.off || a.off === f.off) && (!f.kat || a.kategori === f.kat); });
   l.forEach(function (a) { a.jumlah = a.soal.length; });
   if (D.urut) l.sort(function (x, y) { var p = x[D.urut], q = y[D.urut]; return (typeof p === 'number' ? p - q : p.localeCompare(q, 'id')) * (D.turun ? -1 : 1); });
+  else if (D.turun) l.reverse();
   if (!l.some(function (a) { return a.id === D.pilih; })) D.pilih = l.length ? l[0].id : null;
-  $('p-daftar').innerHTML = '<h2>Verifikasi sanggahan</h2><div class="row bawah filter">' + filterHtml('f', f) + '<p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi</p></div>' +
+  $('p-daftar').innerHTML = '<h2>Verifikasi sanggahan</h2><div class="row bawah filter">' + filterHtml('f', f) +
+    '<div><label for="f-urut">Urutkan menurut</label><select id="f-urut"><option value="">Waktu masuk</option>' + KOLOM.map(function (k) { return '<option value="' + k[0] + '"' + (D.urut === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
+    '<button id="f-arah">' + (D.turun ? '↓ Turun' : '↑ Naik') + '</button><p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi</p></div>' +
     (l.length ? '<div class="tbl"><table class="pilih"><thead><tr>' + KOLOM.map(function (k) {
       var ini = D.urut === k[0];
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : D.turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : D.turun ? '↓' : '↑') + '</span></button></th>';
@@ -520,6 +524,8 @@ function gambarDaftar() {
       return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada pengajuan untuk filter ini.</p>');
   pasangFilter('f', f, gambarDaftar);
+  $('f-urut').onchange = function () { D.urut = this.value; D.turun = false; gambarDaftar(); $('f-urut').focus(); };
+  $('f-arah').onclick = function () { D.turun = !D.turun; gambarDaftar(); $('f-arah').focus(); };
   $('p-daftar').querySelectorAll('[data-urut]').forEach(function (b) { b.onclick = function () { var k = this.dataset.urut; D.turun = D.urut === k && !D.turun; D.urut = k; gambarDaftar(); }; });
   $('p-daftar').querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { D.pilih = this.dataset.id; gambarDaftar(); }; });
   gambarDetail();
