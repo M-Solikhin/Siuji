@@ -43,7 +43,7 @@ th{color:var(--abu);font-weight:500}
 </style>
 </head>
 <body>
-<header><div class="logo">UM</div><h1>Peer-Assessment Pemodelan Matematika<small>Universitas Negeri Malang</small></h1></header>
+<header><div class="logo">UM</div><h1>Peer-Assessment Pemodelan Matematika<small>Universitas Negeri Malang</small></h1><div class="ket hid" id="id-bar" style="width:100%;margin-top:6px"></div></header>
 <main>
 
 <section id="s-pilih" class="hid">
@@ -128,7 +128,8 @@ th{color:var(--abu);font-weight:500}
 /* ===== KONFIGURASI (sesuaikan) ===== */
 var API_URL = 'https://script.google.com/macros/s/AKfycbx3nKXszEqbYRgCYRGZRWgKZu8dRd8TYNdOaSUcQtwofDGfMHqgjtpXSxXr8nsEMigLgA/exec';
 var NILAI_MAKS = 85, KOMENTAR_MIN = 20;
-var PANDUAN_UMUM = 'Panduan: keterlibatan dan kehadiran, kontribusi, tanggung jawab dan ketepatan waktu, kerja sama. Nilai 0 bila tidak ada kontribusi; 85 adalah batas minimum untuk nilai A.';
+var MK_NAME = 'Pemodelan Matematika';
+var PANDUAN_UMUM = 'Panduan: keterlibatan dan kehadiran, kontribusi, tanggung jawab dan ketepatan waktu, kerja sama. Nilai 0 bila tidak ada kontribusi; 85 adalah nilai maksimum untuk nilai A.';
 var PANDUAN = { terjemahan: '', soal: '', presentasi: '', poster: '', video: '' };   // ← isi bila ingin panduan khusus per tugas
 var PESAN = {
   nim_format:'NIM harus 12 digit angka.', pin_format:'PIN harus 4 digit angka.', terkunci:'Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.',
@@ -141,7 +142,7 @@ var PESAN = {
   identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.'
 };
 
-var S = { token:null, admin:null, tugas:null, detail:null, tsv:'' };
+var S = { token:null, nim:null, admin:null, tugas:null, detail:null, tsv:'' };
 function $(id){ return document.getElementById(id); }
 function tampil(id){ ['s-pilih','s-login','s-home','s-detail','s-dlogin','s-lupa','s-dosen'].forEach(function(x){ $(x).classList.toggle('hid', x!==id); }); window.scrollTo(0,0); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -182,7 +183,7 @@ $('l-go').onclick=async function(){
   var b={type:'login',nim:nim,email:email,pin:pin}; if(baru) b.pin2=$('l-pin2').value;
   this.disabled=true; var r=await api(b); this.disabled=false;
   if(!r.ok) return $('l-err').textContent=pesan(r.reason);
-  S.token=r.token; $('l-pin').value=''; $('l-pin2').value='';
+  S.token=r.token; S.nim=r.nim; $('l-pin').value=''; $('l-pin2').value='';
   await muatHome();
 };
 
@@ -190,6 +191,8 @@ async function muatHome(){
   var r=await api({type:'home',token:S.token});
   if(!r.ok){ toast(pesan(r.reason)); S.token=null; return tampil('s-login'); }
   $('h-nama').textContent=r.nama; $('h-info').textContent='Offering '+r.offering+' · Kelompok '+r.kelompok;
+  $('id-bar').textContent=r.nama+' · NIM '+S.nim+' · Offering '+r.offering+' · '+MK_NAME;
+  $('id-bar').classList.remove('hid');
   var g=$('h-grid'); g.innerHTML='';
   r.sesi.forEach(function(s){
     var b=document.createElement('button'); b.className='kartu';
@@ -198,7 +201,7 @@ async function muatHome(){
   });
   tampil('s-home');
 }
-$('h-out').onclick=function(){ S.token=null; tampil('s-pilih'); };
+$('h-out').onclick=function(){ S.token=null; S.nim=null; $('id-bar').classList.add('hid'); tampil('s-pilih'); };
 $('d-back').onclick=function(){ muatHome(); };
 
 async function bukaDetail(tugas){
