@@ -105,7 +105,7 @@ var PESAN = {
   kode_jeda: 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.', kode_terlalu_sering: 'Kode sudah terlalu sering diminta. Coba lagi satu jam lagi.',
   kuota_email: 'Batas pengiriman email hari ini sudah habis. Coba lagi besok atau hubungi dosen.', email_gagal: 'Email gagal dikirim. Coba lagi, atau hubungi dosen.',
   pin_beda: 'Kedua PIN belum sama.', login_salah: 'NIM, email, atau PIN salah. Jika belum pernah mendaftar, pilih "Pertama kali".',
-  jumlah_soal: 'Jumlah soal bonus harus 1 sampai 10.', poin_tidak_valid: 'Poin harus bilangan bulat 0 sampai 100, dan poin seharusnya lebih besar dari poin yang didapat.',
+  jumlah_soal: 'Jumlah soal bonus harus 1 sampai 10.', poin_tidak_valid: 'Poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma, dan poin seharusnya lebih besar dari poin yang didapat.',
   komentar_kosong: 'Komentar wajib diisi untuk semua soal bonus.', komentar_panjang: 'Komentar maksimal 500 karakter.',
   gambar_kosong: 'Screenshot wajib dipilih untuk semua soal bonus.', gambar_besar: 'Ukuran gambar terlalu besar.', gambar_rusak: 'Gambar tidak bisa dibaca. Pilih file JPG atau PNG.',
   data_berubah: 'Data ini baru saja berubah. Muat ulang data lalu periksa lagi.', bukan_kelas_anda: 'Anda tidak terdaftar di kelas ini.',
@@ -327,7 +327,47 @@ function draf() {
   if (!M.draf[k]) M.draf[k] = a ? a.soal.map(function (s) { return Object.assign({}, s); }) : [soalKosong()];
   return M.draf[k];
 }
-function selisih(s) { return Math.max(0, Number(s.seharusnya) - Number(s.didapat)) || 0; }
+// Poin boleh ditulis dengan koma atau titik, dan selalu ditampilkan dengan koma.
+function angka(v) { var t = String(v).trim().replace(',', '.'); return /^\d+(\.\d{1,2})?$/.test(t) && Number(t) <= 100 ? Number(t) : NaN; }
+function bulat2(n) { return Math.round(n * 100) / 100; }
+function teksPoin(v) { return String(v).replace('.', ','); }
+function selisih(s) { return bulat2(Math.max(0, angka(s.seharusnya) - angka(s.didapat))) || 0; }
+
+/* ===== Membaca tulisan "Poin 0,25 dari 1,00" di screenshot (OCR di browser, gambar tidak dikirim ke layanan lain) ===== */
+var mesinOcr;
+function siapkanOcr() {
+  if (!mesinOcr) {
+    mesinOcr = new Promise(function (ok, gagal) {
+      var j = document.createElement('script'); j.src = 'ocr/tesseract.min.js'; j.onload = ok; j.onerror = gagal; document.head.appendChild(j);
+    }).then(function () {
+      var dasar = new URL('ocr/', location.href).href;
+      return Tesseract.createWorker('ind', 1, { workerPath: dasar + 'worker.min.js', corePath: dasar + 'tesseract-core-simd-lstm.wasm.js', langPath: dasar.slice(0, -1), workerBlobURL: false });
+    });
+    mesinOcr.catch(function () { mesinOcr = null; });
+  }
+  return mesinOcr;
+}
+function poinDariTeks(teks) {
+  var m = /(?:p[o0][i1l]n|mark)\s*(\d[\d.,]*)\s*(?:dari|out\s*of)\s*(\d[\d.,]*)/i.exec(teks);
+  if (!m) return null;
+  var n = [m[1], m[2]].map(function (t) {
+    t = t.replace(/[.,]+$/, '');
+    return /^\d{3,4}$/.test(t) ? Number(t) / 100 : angka(t);      // LMS selalu menulis dua desimal, jadi "100" adalah "1,00" yang komanya tidak terbaca
+  });
+  return n[0] <= n[1] && n[1] > 0 ? { didapat: n[0], maks: n[1] } : null;
+}
+// Menghasilkan { didapat, maks }, atau null bila tidak terbaca.
+async function bacaPoin(gambar) {
+  try { return poinDariTeks((await (await siapkanOcr()).recognize(gambar)).data.text); } catch (e) { return null; }
+}
+function cocokBaca(s, b) { return angka(s.didapat) === b.didapat && angka(s.seharusnya) === b.maks; }
+function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks); }
+function infoBaca(s) {
+  if (s.membaca) return 'Membaca poin dari gambar…';
+  if (s.terbaca === undefined) return '';
+  if (!s.terbaca) return 'Poin tidak terbaca otomatis. Pastikan tulisan "Poin … dari …" terlihat jelas di gambar, atau isi sendiri.';
+  return cocokBaca(s, s.terbaca) ? 'Terisi dari gambar: ' + teksBaca(s.terbaca) + '. Periksa kembali sebelum mengirim.' : 'Berbeda dari yang terbaca di gambar (' + teksBaca(s.terbaca) + '). Periksa kembali isian Anda.';
+}
 
 function layarForm(kabar) {
   var d = M.data, k = d.kelas[M.kelas];
@@ -338,9 +378,10 @@ function layarForm(kabar) {
     (d.kelas.length > 1 ? '<select id="kelas" aria-label="Mata kuliah dan offering">' + opsi(label, label[M.kelas]) + '</select>' : '<b style="font-size:16px">' + esc(label[0]) + '</b>') + '</div>' +
     (k.buka ? '<p class="ket">Masa sanggah berlangsung sampai ' + esc(k.batas) + '.</p>' : '<div class="kotak kuning">Masa sanggah sedang ditutup. Pengajuan yang sudah terkirim tetap bisa dilihat.</div>') +
     '<div><span class="lbl">Kategori ujian</span><div class="row">' + ['UTS', 'UAS'].map(function (x) { return '<button data-kat="' + x + '" class="' + (x === M.kategori ? 'aktif' : '') + '" style="min-width:96px">' + x + '</button>'; }).join('') + '</div></div></div>';
-  if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + a.poin + '</b>.' : '') + '</p></div>';
+  if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + teksPoin(a.poin) + '</b>.' : '') + '</p></div>';
   if (k.buka) {
-    h += '<div class="card"><div><label for="jml">Berapa soal bonus yang Anda dapat di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
+    h += '<div class="card"><div><label for="jml">Berapa soal bonus yang Anda dapat di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div>' +
+      '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, tulisan "Poin … dari …", isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar, lalu periksa kembali sebelum mengirim.</div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
       '<div class="kotak merah" id="err" role="alert"></div><div class="kotak hijau" role="status">' + esc(kabar) + '</div>' +
       '<div class="card" style="background:var(--muda);border-color:var(--biru)"><div class="row sp"><div><span class="ket">Total selisih poin bonus</span><div id="total" style="font-size:26px;font-weight:700;color:var(--biru)"></div></div><button class="utama" id="go">' + (a ? 'Perbarui pengajuan' : 'Kirim pengajuan') + '</button></div></div>' +
       '<p class="ket" style="text-align:center">Anda bisa memperbarui pengajuan selama masa sanggah kalau menemukan soal bonus lain.</p>';
@@ -369,23 +410,24 @@ function gambarSoal(bisa) {
   $('daftar-soal').innerHTML = l.map(function (s, i) {
     var kunci = bisa ? '' : ' disabled', putusan = s.setuju === undefined ? '' : '<div class="kotak ' + (s.setuju ? 'hijau' : 'merah') + '">' + (s.setuju ? 'Disetujui dosen' : 'Tidak disetujui dosen') + (s.catatan ? ': ' + esc(s.catatan) : '') + '</div>';
     return '<div class="card soal" style="flex-direction:row" data-i="' + i + '"><div>' + slotGambar(s, i, bisa) + '</div><div>' + putusan +
-      '<div class="dua"><div><label for="d' + i + '">Poin yang didapat</label><input id="d' + i + '" data-k="didapat" type="number" min="0" max="100" step="1" value="' + esc(s.didapat) + '"' + kunci + '></div>' +
-      '<div><label for="s' + i + '">Poin seharusnya (bonus)</label><input id="s' + i + '" data-k="seharusnya" type="number" min="0" max="100" step="1" value="' + esc(s.seharusnya) + '"' + kunci + '></div></div>' +
-      '<div class="row"><span class="ket">Selisih soal ini</span><span class="bd hijau" data-selisih></span></div>' +
+      '<div class="dua"><div><label for="d' + i + '">Poin yang didapat</label><input id="d' + i + '" data-k="didapat" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.didapat)) + '"' + kunci + '></div>' +
+      '<div><label for="s' + i + '">Poin seharusnya (bonus)</label><input id="s' + i + '" data-k="seharusnya" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.seharusnya)) + '"' + kunci + '></div></div>' +
+      '<div class="row"><span class="ket">Selisih soal ini</span><span class="bd hijau" data-selisih></span></div><p class="ket" data-baca role="status"></p>' +
       '<div><label for="j' + i + '">Jenis masalah</label><select id="j' + i + '" data-k="jenis"' + kunci + '>' + opsi(JENIS, s.jenis) + '</select></div>' +
       '<div><label for="k' + i + '">Komentar (wajib diisi)</label><textarea id="k' + i + '" data-k="komentar" rows="2" maxlength="500" placeholder="Jelaskan masalah pada soal ini"' + kunci + '>' + esc(s.komentar) + '</textarea></div></div></div>';
   }).join('');
   $('daftar-soal').querySelectorAll('[data-i]').forEach(function (kartu) {
     var i = Number(kartu.dataset.i);
-    kartu.querySelectorAll('[data-k]').forEach(function (e) { e.oninput = function () { l[i][this.dataset.k] = this.value; hitung(); }; });
+    kartu.querySelectorAll('[data-k]').forEach(function (e) { e.oninput = function () { l[i][this.dataset.k] = this.value; l[i].diketik = true; hitung(); }; });
     pasangSlot(kartu, l[i], i, bisa);
   });
   hitung();
 }
 function hitung() {
   var l = draf(), t = 0;
-  $('daftar-soal').querySelectorAll('[data-selisih]').forEach(function (e, i) { var n = selisih(l[i]); t += n; e.textContent = '+' + n; });
-  if ($('total')) $('total').textContent = '+' + t;
+  $('daftar-soal').querySelectorAll('[data-selisih]').forEach(function (e, i) { var n = selisih(l[i]); t += n; e.textContent = '+' + teksPoin(n); });
+  $('daftar-soal').querySelectorAll('[data-baca]').forEach(function (e, i) { e.textContent = infoBaca(l[i]); });
+  if ($('total')) $('total').textContent = '+' + teksPoin(bulat2(t));
 }
 function slotGambar(s, i, bisa) {
   var ada = s.gambar || s.id, input = '<input type="file" accept="image/*" aria-label="Pilih screenshot soal bonus ' + (i + 1) + '">';
@@ -396,10 +438,25 @@ function slotGambar(s, i, bisa) {
 function pasangSlot(kartu, s, i, bisa) {
   var kotak = kartu.firstElementChild, input = kotak.querySelector('input'), lihat = kotak.querySelector('[data-lihat]');
   var ulang = function () { if (kartu.isConnected) { kotak.innerHTML = slotGambar(s, i, bisa); pasangSlot(kartu, s, i, bisa); } };
+  // Kartu bisa sudah digambar ulang saat pembacaan selesai, jadi isian dicari lagi di halaman.
+  function segarkan() {
+    var n = M.data && $('daftar-soal') ? draf().indexOf(s) : -1;
+    if (n < 0 || !$('d' + n)) return;
+    if ($('d' + n).value !== teksPoin(s.didapat)) $('d' + n).value = teksPoin(s.didapat);
+    if ($('s' + n).value !== teksPoin(s.seharusnya)) $('s' + n).value = teksPoin(s.seharusnya);
+    hitung();
+  }
   if (input) input.onchange = async function () {
     if (!this.files[0]) return;
     try { s.gambar = await perkecil(this.files[0]); galat('err'); } catch (e) { return galat('err', PESAN.gambar_rusak); }
     ulang();
+    var gambar = s.gambar;
+    s.membaca = true; s.diketik = false; delete s.terbaca; segarkan();
+    var b = await bacaPoin(gambar);
+    if (s.gambar !== gambar) return;      // sudah diganti gambar lain
+    s.membaca = false; s.terbaca = b;
+    if (b && !s.diketik) { s.didapat = teksPoin(b.didapat); s.seharusnya = teksPoin(b.maks); }
+    segarkan();
   };
   if (lihat) lihat.onclick = function () { if (s.gambar || s.lama) perbesar(s.gambar || s.lama); };
   if (s.id && !s.gambar && !s.lama && !s.memuat) {
@@ -419,7 +476,7 @@ function perkecil(file) {
     g.onload = function () {
       var sisi = 1800, mutu = 0.85, hasil;
       do {
-        var r = Math.min(1, sisi / Math.max(g.naturalWidth, g.naturalHeight)), c = document.createElement('canvas');
+        var r = Math.min(1, sisi / Math.max(g.naturalWidth, g.naturalHeight / 2.2)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(g.naturalWidth * r)); c.height = Math.max(1, Math.round(g.naturalHeight * r));
         var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(g, 0, 0, c.width, c.height);
         hasil = c.toDataURL('image/jpeg', mutu); sisi *= 0.8; mutu = 0.8;
@@ -430,21 +487,21 @@ function perkecil(file) {
   });
 }
 async function kirimPengajuan() {
-  var l = draf(), k = M.data.kelas[M.kelas], salah = '', bulat = function (v) { return /^\d+$/.test(String(v)) && Number(v) <= 100; };
+  var l = draf(), k = M.data.kelas[M.kelas], salah = '';
   galat('err');
   l.forEach(function (s, i) {
     if (salah) return;
     var n = 'Soal bonus ' + (i + 1) + ': ';
     if (!s.gambar && !s.id) salah = n + 'screenshot belum dipilih.';
-    else if (!bulat(s.didapat) || !bulat(s.seharusnya)) salah = n + 'poin harus bilangan bulat 0 sampai 100.';
-    else if (Number(s.seharusnya) <= Number(s.didapat)) salah = n + 'poin seharusnya harus lebih besar dari poin yang didapat.';
+    else if (isNaN(angka(s.didapat)) || isNaN(angka(s.seharusnya))) salah = n + 'poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma.';
+    else if (angka(s.seharusnya) <= angka(s.didapat)) salah = n + 'poin seharusnya harus lebih besar dari poin yang didapat.';
     else if (!s.komentar.trim()) salah = n + 'komentar wajib diisi.';
   });
   if (salah) return galat('err', salah);
   var kunci = kunciDraf(), kat = M.kategori, baru = !k.ajuan[kat];
   isi.inert = true;      // isian tidak boleh berubah selama pengiriman
   var r = await kirim(this, { type: 'submit', token: M.token, mk: k.mk, periode: k.periode, kategori: kat, soal: l.map(function (s) {
-    return { id: s.id, didapat: s.didapat, seharusnya: s.seharusnya, jenis: s.jenis, komentar: s.komentar, gambar: s.gambar };
+    return { id: s.id, didapat: angka(s.didapat), seharusnya: angka(s.seharusnya), jenis: s.jenis, komentar: s.komentar, gambar: s.gambar };
   }) });
   isi.inert = false;
   if (!r.ok) {
@@ -561,7 +618,7 @@ function gambarDetail() {
   w.innerHTML = '<div class="card"><div class="row sp"><div><h2>' + esc(a.nama) + ' · ' + esc(a.nim) + ' · ' + esc(a.kategori) + ' · ' + a.soal.length + ' soal bonus</h2><p class="ket">' + esc(a.label) + ' offering ' + esc(a.off) + ' · dikirim ' + esc(a.dikirim) + (a.diperbarui !== a.dikirim ? ' · diperbarui ' + esc(a.diperbarui) : '') + wa + '</p></div><button id="semua">Setuju semua</button></div>' +
     '<div class="periksa">' + a.soal.map(function (s, i) {
       return '<div data-i="' + i + '"><button class="gbr" aria-label="Perbesar screenshot soal bonus ' + (i + 1) + '">Memuat gambar…</button><div>' +
-        '<div class="row sp"><span>Didapat</span><b>' + s.didapat + '</b></div><div class="row sp"><span>Seharusnya</span><b>' + s.seharusnya + '</b></div><div class="row sp" style="color:var(--ok)"><span>Selisih</span><b>+' + s.selisih + '</b></div>' +
+        '<div class="row sp"><span>Didapat</span><b>' + teksPoin(s.didapat) + '</b></div><div class="row sp"><span>Seharusnya</span><b>' + teksPoin(s.seharusnya) + '</b></div><div class="row sp" style="color:var(--ok)"><span>Selisih</span><b>+' + teksPoin(s.selisih) + '</b></div><p data-baca role="status"></p>' +
         '<p style="overflow-wrap:anywhere"><b>' + esc(s.jenis) + '.</b> ' + esc(s.komentar) + '</p>' +
         '<label class="row" style="min-height:44px;margin:0;color:var(--teks);font-size:14px"><input type="checkbox"' + (kep[i].setuju ? ' checked' : '') + '> Setujui soal ini</label>' +
         '<label for="c' + i + '">Catatan dosen untuk soal ini</label><textarea id="c' + i + '" rows="2" maxlength="500">' + esc(kep[i].catatan) + '</textarea></div></div>';
@@ -569,7 +626,7 @@ function gambarDetail() {
   function ringkas() {
     var setuju = 0, semua = 0;
     a.soal.forEach(function (s, i) { semua += s.selisih; if (kep[i].setuju) setuju += s.selisih; });
-    $('d-total').innerHTML = 'Poin disetujui: <b style="color:var(--biru);font-size:18px">+' + setuju + '</b> dari +' + semua + ' yang diajukan';
+    $('d-total').innerHTML = 'Poin disetujui: <b style="color:var(--biru);font-size:18px">+' + teksPoin(bulat2(setuju)) + '</b> dari +' + teksPoin(bulat2(semua)) + ' yang diajukan';
     $('d-info').textContent = D.keputusan[a.id] ? 'Ada perubahan yang belum disimpan' : a.status === 'Menunggu' ? 'Belum diputuskan' : 'Keputusan tersimpan';
     $('d-simpan').textContent = kep.some(function (k) { return k.setuju; }) ? 'Simpan keputusan' : 'Simpan dan tolak semua';
   }
@@ -608,6 +665,15 @@ async function muatGambar(a) {
     if (!x || !x.data) { b.textContent = 'Gambar tidak bisa dimuat'; return; }
     b.innerHTML = '<img alt="Screenshot soal bonus ' + (i + 1) + '">'; b.firstChild.src = x.data;
     b.onclick = function () { perbesar(x.data); };
+    // Dibaca ulang dari gambar yang tersimpan, bukan dari hasil bacaan di perangkat mahasiswa.
+    var info = b.parentElement.querySelector('[data-baca]');
+    info.className = 'ket'; info.textContent = 'Membaca poin dari gambar…';
+    x.baca = x.baca || bacaPoin(x.data);
+    x.baca.then(function (t) {
+      var beda = t && !cocokBaca(s, t);
+      info.className = beda ? 'kotak kuning' : 'ket';
+      info.textContent = !t ? 'Poin di gambar tidak terbaca otomatis. Periksa sendiri.' : beda ? 'Berbeda dari gambar: terbaca ' + teksBaca(t) + '.' : 'Sesuai gambar: ' + teksBaca(t) + '.';
+    });
   });
 }
 
@@ -618,24 +684,28 @@ function gambarExport(kabar, manual) {
   var ada = {}; kelas.forEach(function (k) { k.mhs.forEach(function (m) { ada[k.mk + m[0]] = true; }); });
   D.data.ajuan.forEach(function (a) {
     if ((f.mk && a.label !== f.mk) || kol.indexOf(a.kategori) < 0) return;
-    if (!ada[a.label + a.nim]) { if (a.status === 'Disetujui' && (!f.off || a.off === f.off)) luar.push(a.nama + ' (' + a.kategori + ' +' + a.poin + ')'); return; }
+    if (!ada[a.label + a.nim]) { if (a.status === 'Disetujui' && (!f.off || a.off === f.off)) luar.push(a.nama + ' (' + a.kategori + ' +' + teksPoin(a.poin) + ')'); return; }
     if (a.status === 'Menunggu') tunggu++;
     if (a.status === 'Disetujui') poin[a.label + a.nim + a.kategori] = a.poin;
   });
   var baris = [];
   kelas.forEach(function (k) { k.mhs.forEach(function (m, i) { baris.push({ no: i + 1, nim: m[0], nama: m[1], mk: k.mk, off: k.off, p: kol.map(function (x) { return poin[k.mk + m[0] + x] || ''; }) }); }); });
+  var pecahan = baris.some(function (b) { return b.p.some(function (p) { return p % 1; }); });
+  if (!D.desimal) { try { D.desimal = localStorage.getItem('sanggah_desimal'); } catch (e) { /* penyimpanan diblokir */ } D.desimal = D.desimal || (0.5).toLocaleString().charAt(1); }
   $('p-export').innerHTML = '<div><h2>Export poin bonus ke gradebook</h2><p class="ket">Urutan baris sama dengan roster yang diupload. Mahasiswa tanpa poin disetujui dibiarkan kosong.</p></div><div class="row bawah filter">' + filterHtml('e', f) +
+    (kelas.length === 1 && pecahan ? '<div><label for="desimal">Tanda desimal di Excel</label><select id="desimal"><option value=",">Koma (0,75)</option><option value="."' + (D.desimal === '.' ? ' selected' : '') + '>Titik (0.75)</option></select></div>' : '') +
     (kelas.length === 1 ? '<button class="utama" id="salin">Salin kolom ' + kol.join(' dan ') + '</button>' : '') + '</div>' +
     (kelas.length > 1 ? '<div class="kotak biru">Pilih satu mata kuliah dan satu offering untuk menyalin, karena setiap gradebook berisi satu offering.</div>' : '') +
     (tunggu ? '<div class="kotak kuning">' + tunggu + ' pengajuan di tampilan ini belum diputuskan, jadi poinnya belum masuk ke tabel.</div>' : '') +
     (luar.length ? '<div class="kotak kuning">Punya poin disetujui tetapi tidak ada di file roster terbaru: ' + esc(luar.join(', ')) + '.</div>' : '') +
     '<div class="kotak hijau" role="status">' + esc(kabar) + '</div>' + (manual ? '<div><label for="manual">Browser menolak penyalinan otomatis. Klik kotak ini, lalu tekan Ctrl+A dan Ctrl+C.</label><textarea id="manual" rows="6" readonly>' + esc(manual) + '</textarea></div>' : '') +
     (baris.length ? '<div class="tbl"><table><thead><tr><th>No</th><th>NIM</th><th>Nama</th><th>MK</th><th>Offering</th>' + kol.map(function (k) { return '<th class="angka">' + k + '</th>'; }).join('') + '</tr></thead><tbody>' + baris.map(function (b) {
-      return '<tr><td>' + b.no + '</td><td>' + esc(b.nim) + '</td><th scope="row">' + esc(b.nama) + '</th><td>' + esc(b.mk) + '</td><td>' + esc(b.off) + '</td>' + b.p.map(function (p) { return '<td class="angka poin">' + p + '</td>'; }).join('') + '</tr>';
+      return '<tr><td>' + b.no + '</td><td>' + esc(b.nim) + '</td><th scope="row">' + esc(b.nama) + '</th><td>' + esc(b.mk) + '</td><td>' + esc(b.off) + '</td>' + b.p.map(function (p) { return '<td class="angka poin">' + teksPoin(p) + '</td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada roster. Upload file roster di "Buka masa sanggah".</p>');
   pasangFilter('e', f, function () { gambarExport(); });
+  if ($('desimal')) $('desimal').onchange = function () { D.desimal = this.value; try { localStorage.setItem('sanggah_desimal', this.value); } catch (e) { /* tetap berlaku sampai halaman ditutup */ } };
   if ($('salin')) $('salin').onclick = async function () {
-    var teks = baris.map(function (b) { return b.p.join('\t'); }).join('\n');
+    var teks = baris.map(function (b) { return b.p.map(function (p) { return String(p).replace('.', D.desimal); }).join('\t'); }).join('\n');
     try { await navigator.clipboard.writeText(teks); } catch (e) { return gambarExport('', teks); }
     gambarExport('Poin ' + kol.join(' dan ') + ' untuk ' + baris.length + ' mahasiswa sudah disalin. Tempel di baris mahasiswa pertama pada kolom poin ' + kol[0] + ' (sel ' + (kol[0] === 'UTS' ? 'L18' : 'M18') + ' di format gradebook MIPA).');
   };
