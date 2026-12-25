@@ -59,8 +59,15 @@ th{color:var(--abu);font-weight:500}
     <label for="l-email">Email students (@students.um.ac.id)</label><input id="l-email" type="email" autocomplete="off">
     <label for="l-pin">PIN 4 digit</label><input id="l-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
     <label style="display:flex;gap:8px;align-items:center;color:var(--teks)"><input id="l-baru" type="checkbox" style="width:auto"> Ini login pertama saya (buat PIN)</label>
-    <div id="w-pin2" class="hid"><label for="l-pin2">Ketik ulang PIN</label><input id="l-pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-      <p class="ket">Ingat PIN Anda. Bila lupa, hubungi dosen via WA dengan menyebut NIM untuk reset.</p></div>
+    <div id="w-pin2" class="hid">
+      <label for="l-pin2">Ketik ulang PIN</label><input id="l-pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label for="l-nama">Nama lengkap (sesuai data dosen)</label><input id="l-nama" autocomplete="off">
+      <label for="l-mk">Mata kuliah</label><input id="l-mk" value="Pemodelan Matematika" disabled>
+      <label for="l-offering">Offering</label>
+      <select id="l-offering"><option value="">Pilih offering</option><option value="PG">PG</option><option value="PL">PL</option></select>
+      <label for="l-wa">No. WhatsApp</label><input id="l-wa" inputmode="numeric" placeholder="08xxxxxxxxxx" autocomplete="off">
+      <p class="ket">Dipakai dosen untuk konfirmasi via WA bila perlu. Ingat PIN Anda; bila lupa, hubungi dosen via WA dengan menyebut NIM untuk reset.</p>
+    </div>
     <p class="err" id="l-err"></p>
     <div class="row"><button class="utama" id="l-go">Masuk</button><button id="l-back">Kembali</button></div>
     <p class="ket" style="margin-top:10px">Lupa PIN? Hubungi dosen via WA dengan menyebut NIM Anda.</p>
@@ -139,7 +146,8 @@ var PESAN = {
   tidak_boleh_diri_sendiri:'Tidak dapat menilai diri sendiri.', bukan_rekan_sekelompok:'Hanya rekan satu kelompok yang dapat dinilai.',
   nilai_tidak_valid:'Nilai harus bilangan bulat 0 sampai 85.', komentar_pendek:'Alasan minimal 20 karakter.', komentar_panjang:'Alasan maksimal 500 karakter.',
   password_salah:'Password salah.', password_lama_salah:'Password lama salah.', password_pendek:'Password baru minimal 8 karakter.',
-  identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.'
+  identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.',
+  nama_tidak_cocok:'Nama tidak sesuai data yang terdaftar di kelas ini.', offering_tidak_cocok:'Offering yang dipilih tidak sesuai data Anda.', hp_format:'No. WhatsApp harus diawali 08 dan hanya berisi angka.'
 };
 
 var S = { token:null, nim:null, admin:null, tugas:null, detail:null, tsv:'' };
@@ -174,13 +182,27 @@ $('b-dsn').onclick=function(){ tampil('s-dlogin'); };
 $('l-back').onclick=$('a-back').onclick=function(){ tampil('s-pilih'); };
 $('l-baru').onchange=function(){ $('w-pin2').classList.toggle('hid', !this.checked); };
 
+function titleCase(s){ return s.replace(/\b\w/g, function(c){ return c.toUpperCase(); }); }
+$('l-nim').oninput=function(){ this.value=this.value.replace(/\D/g,'').slice(0,12); };
+$('l-nama').oninput=function(){ var v=this.value.replace(/[^A-Za-z\s.'-]/g,''); this.value=titleCase(v); };
+$('l-wa').oninput=function(){ var v=this.value.replace(/\D/g,''); if(v && v[0]!=='0') v='0'+v; this.value=v; };
+
 $('l-go').onclick=async function(){
   var nim=$('l-nim').value.trim(), email=$('l-email').value.trim(), pin=$('l-pin').value, baru=$('l-baru').checked;
   $('l-err').textContent='';
   if(!/^\d{12}$/.test(nim)) return $('l-err').textContent=PESAN.nim_format;
   if(!email) return $('l-err').textContent='Isi email students Anda.';
   if(!/^\d{4}$/.test(pin)) return $('l-err').textContent=PESAN.pin_format;
-  var b={type:'login',nim:nim,email:email,pin:pin}; if(baru) b.pin2=$('l-pin2').value;
+  var b={type:'login',nim:nim,email:email,pin:pin};
+  if(baru){
+    b.pin2=$('l-pin2').value;
+    b.nama=$('l-nama').value.trim();
+    b.offering=$('l-offering').value;
+    b.hp=$('l-wa').value.trim();
+    if(!b.nama) return $('l-err').textContent='Isi nama lengkap Anda.';
+    if(!b.offering) return $('l-err').textContent='Pilih offering Anda.';
+    if(!/^08\d{8,13}$/.test(b.hp)) return $('l-err').textContent=PESAN.hp_format;
+  }
   this.disabled=true; var r=await api(b); this.disabled=false;
   if(!r.ok) return $('l-err').textContent=pesan(r.reason);
   S.token=r.token; S.nim=r.nim; $('l-pin').value=''; $('l-pin2').value='';
