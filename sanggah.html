@@ -771,7 +771,7 @@ async function bacaXlsx(file) {
   for (var b = 1; b <= maks; b++) {
     var a = sel['A' + b] || '', nim = sel['B' + b] || '', c = sel['C' + b] || '';
     if (/^nama mk/i.test(a)) hasil.mk = c;
-    var sm = /^semester/i.test(a) && /(gasal|genap|pendek)\D*(\d{2})(\d{2})$/i.exec(c);      // "Gasal/ 2627"
+    var sm = !mulai && /^(gasal|genap|pendek)\D*(\d{2})(\d{2})$/i.exec(c);      // "Gasal/ 2627". Dikenali dari isinya, karena label di kolom A bisa salah ketik.
     if (sm) hasil.periode = sm[1][0].toUpperCase() + sm[1].slice(1).toLowerCase() + ' 20' + sm[2] + '/20' + sm[3];
     if (/^offering/i.test(a)) hasil.offering = c.toUpperCase();
     if (/^nim$/i.test(nim)) { mulai = true; continue; }
