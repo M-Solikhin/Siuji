@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peer-Assessment Pemodelan Matematika UM</title>
+<style>
+:root{--biru:#0b3d91;--bg:#f4f6fa;--teks:#1d2433;--abu:#5b6577;--garis:#d8dde8;--ok:#1b7f4b;--warn:#a05a00;--bahaya:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--teks);line-height:1.5}
+header{background:var(--biru);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:50%;background:#fff;color:var(--biru);display:flex;align-items:center;justify-content:center;font-weight:700}
+header h1{font-size:16px;margin:0;font-weight:600}
+header small{opacity:.85;display:block;font-weight:400}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--garis);border-radius:12px;padding:16px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px}
+label{display:block;font-size:13px;color:var(--abu);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--garis);border-radius:8px;font:inherit;background:#fff}
+textarea{resize:vertical}
+button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--garis);background:#fff;cursor:pointer}
+button.utama{background:var(--biru);color:#fff;border-color:var(--biru)}
+button.bahaya{color:var(--bahaya);border-color:var(--bahaya)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.bd{font-size:12px;padding:2px 8px;border-radius:8px;background:#eceff5;color:var(--abu);white-space:nowrap}
+.bd.ok{background:#e3f4ea;color:var(--ok)}.bd.wr{background:#fdf0dc;color:var(--warn)}.bd.bu{background:#e2ebfb;color:var(--biru)}
+.err{color:var(--bahaya);font-size:13px;margin:8px 0 0;min-height:18px}
+.ket{font-size:12px;color:var(--abu);margin:4px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.kartu{cursor:pointer;text-align:left;padding:12px;border:1px solid var(--garis);border-radius:10px;background:#fff}
+.kartu:hover{border-color:var(--biru)}
+.kartu b{display:block;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
+th{color:var(--abu);font-weight:500}
+.tbl{overflow-x:auto}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.modal .card{max-width:360px;width:100%;margin:0}
+.hid{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:10;font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="logo">UM</div><h1>Peer-Assessment Pemodelan Matematika<small>Universitas Negeri Malang</small></h1></header>
+<main>
+
+<section id="s-pilih" class="hid">
+  <div class="card"><h2>Masuk</h2>
+    <p class="ket" style="margin-bottom:12px">Penilaian rekan satu kelompok untuk tugas Pemodelan Matematika.</p>
+    <div class="row"><button class="utama" id="b-mhs">Masuk sebagai mahasiswa</button><button id="b-dsn">Masuk sebagai dosen</button></div>
+  </div>
+</section>
+
+<section id="s-login" class="hid">
+  <div class="card"><h2>Login mahasiswa</h2>
+    <label for="l-nim">NIM</label><input id="l-nim" inputmode="numeric" maxlength="12" autocomplete="off">
+    <label for="l-email">Email students (@students.um.ac.id)</label><input id="l-email" type="email" autocomplete="off">
+    <label for="l-pin">PIN 4 digit</label><input id="l-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--teks)"><input id="l-baru" type="checkbox" style="width:auto"> Ini login pertama saya (buat PIN)</label>
+    <div id="w-pin2" class="hid"><label for="l-pin2">Ketik ulang PIN</label><input id="l-pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <p class="ket">Ingat PIN Anda. Bila lupa, hubungi dosen via WA dengan menyebut NIM untuk reset.</p></div>
+    <p class="err" id="l-err"></p>
+    <div class="row"><button class="utama" id="l-go">Masuk</button><button id="l-back">Kembali</button></div>
+    <p class="ket" style="margin-top:10px">Lupa PIN? Hubungi dosen via WA dengan menyebut NIM Anda.</p>
+  </div>
+</section>
+
+<section id="s-home" class="hid">
+  <div class="card"><div class="row sp"><div><h2 id="h-nama"></h2><p class="ket" id="h-info"></p></div><button id="h-out">Keluar</button></div></div>
+  <div class="card"><h2>Pilih tugas yang akan dinilai</h2><div class="grid" id="h-grid"></div></div>
+</section>
+
+<section id="s-detail" class="hid">
+  <div class="card"><div class="row sp"><div><h2 id="d-judul"></h2><span class="bd" id="d-status"></span></div><button id="d-back">Kembali</button></div>
+    <p class="ket" id="d-panduan" style="margin-top:8px"></p></div>
+  <div id="d-diterima" class="card hid"></div>
+  <div id="d-list"></div>
+</section>
+
+<section id="s-dlogin" class="hid">
+  <div class="card"><h2>Login dosen</h2>
+    <label for="a-pwd">Password</label><input id="a-pwd" type="password" autocomplete="off">
+    <p class="err" id="a-err"></p>
+    <div class="row"><button class="utama" id="a-go">Masuk</button><button id="a-back">Kembali</button></div>
+    <p class="ket" style="margin-top:10px"><a href="#" id="a-lupa">Lupa password?</a></p></div>
+</section>
+
+<section id="s-lupa" class="hid">
+  <div class="card"><h2>Lupa password dosen</h2>
+    <p class="ket">Isi data identitas sesuai yang tersimpan di server. Password lama tidak ditampilkan; Anda akan membuat password baru.</p>
+    <label for="p-nama">Nama lengkap</label><input id="p-nama" autocomplete="off">
+    <label for="p-nip">NIP</label><input id="p-nip" autocomplete="off">
+    <label for="p-email">Email</label><input id="p-email" type="email" autocomplete="off">
+    <label for="p-hp">No. HP</label><input id="p-hp" inputmode="tel" autocomplete="off">
+    <div id="w-baru" class="hid">
+      <label for="p-b1">Password baru (minimal 8 karakter)</label><input id="p-b1" type="password" autocomplete="new-password">
+      <label for="p-b2">Ulangi password baru</label><input id="p-b2" type="password" autocomplete="new-password">
+    </div>
+    <p class="err" id="p-err"></p>
+    <div class="row"><button class="utama" id="p-go">Verifikasi</button><button id="p-back">Kembali</button></div></div>
+</section>
+
+<section id="s-dosen" class="hid">
+  <div class="card"><div class="row sp"><h2 style="margin:0">Panel dosen</h2><button id="x-out">Keluar</button></div></div>
+  <div class="card"><h2>Pengaturan sesi</h2><div class="tbl"><table><thead><tr><th>Off</th><th>Tugas</th><th>Status</th><th>Rilis rata-rata</th><th></th></tr></thead><tbody id="x-sesi"></tbody></table></div></div>
+  <div class="card"><h2>Report nilai</h2>
+    <div class="row"><select id="r-off" style="width:auto"><option>PG</option><option>PL</option></select><select id="r-tugas" style="width:auto"></select><button class="utama" id="r-load">Tampilkan</button><button id="r-copy">Salin tabel</button></div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Kel</th><th>NIM</th><th>Nama</th><th>Penilai</th><th>Rata-rata</th><th>Status</th></tr></thead><tbody id="r-body"></tbody></table></div>
+    <h2 style="margin-top:16px">Komentar (hanya terlihat oleh dosen)</h2><div class="tbl"><table><thead><tr><th>Dari</th><th>Kepada</th><th>Nilai</th><th>Alasan</th></tr></thead><tbody id="r-kom"></tbody></table></div>
+  </div>
+  <div class="card"><h2>Ganti password dosen</h2>
+    <label for="g-lama">Password lama</label><input id="g-lama" type="password" autocomplete="current-password">
+    <label for="g-b1">Password baru (minimal 8 karakter)</label><input id="g-b1" type="password" autocomplete="new-password">
+    <label for="g-b2">Ulangi password baru</label><input id="g-b2" type="password" autocomplete="new-password">
+    <p class="err" id="g-err"></p><button id="g-go">Ganti password</button></div>
+  <div class="card"><h2>Reset PIN mahasiswa</h2>
+    <div class="row"><input id="x-nim" placeholder="NIM 12 digit" inputmode="numeric" maxlength="12" style="max-width:220px"><button class="bahaya" id="x-reset">Reset PIN</button></div>
+    <p class="err" id="x-err"></p></div>
+</section>
+</main>
+
+<div class="modal" id="m"><div class="card"><h2 id="m-judul"></h2><p id="m-isi" style="margin:0 0 14px"></p><div class="row" style="justify-content:flex-end"><button id="m-no">Periksa lagi</button><button class="utama" id="m-yes">Ya, simpan</button></div></div></div>
+<div id="toast"></div>
+
+<script>
+/* ===== KONFIGURASI (sesuaikan) ===== */
+var API_URL = '__WEBAPP_URL__';   // ← SESUAIKAN INI: URL Web App Apps Script (berakhiran /exec)
+var NILAI_MAKS = 85, KOMENTAR_MIN = 20;
+var PANDUAN_UMUM = 'Panduan: keterlibatan dan kehadiran, kontribusi, tanggung jawab dan ketepatan waktu, kerja sama. Nilai 0 bila tidak ada kontribusi; 85 adalah batas minimum untuk nilai A.';
+var PANDUAN = { terjemahan: '', soal: '', presentasi: '', poster: '', video: '' };   // ← isi bila ingin panduan khusus per tugas
+var PESAN = {
+  nim_format:'NIM harus 12 digit angka.', pin_format:'PIN harus 4 digit angka.', terkunci:'Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.',
+  nim_tidak_ditemukan:'NIM tidak terdaftar di kelas ini.', pin_baru_tidak_cocok:'Jika ini login pertama, centang kotak "login pertama" dan ketik ulang PIN yang sama.',
+  email_tidak_valid:'Email harus berakhiran @students.um.ac.id dan memuat NIM atau nama Anda.', email_beda:'Email berbeda dari yang terdaftar saat login pertama.',
+  pin_salah:'PIN salah.', sesi_habis:'Sesi login habis. Silakan masuk lagi.', sesi_tertutup:'Sesi penilaian ini tidak sedang dibuka.',
+  tidak_boleh_diri_sendiri:'Tidak dapat menilai diri sendiri.', bukan_rekan_sekelompok:'Hanya rekan satu kelompok yang dapat dinilai.',
+  nilai_tidak_valid:'Nilai harus bilangan bulat 0 sampai 85.', komentar_pendek:'Alasan minimal 20 karakter.', komentar_panjang:'Alasan maksimal 500 karakter.',
+  password_salah:'Password salah.', password_lama_salah:'Password lama salah.', password_pendek:'Password baru minimal 8 karakter.',
+  identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.'
+};
+
+var S = { token:null, admin:null, tugas:null, detail:null, tsv:'' };
+function $(id){ return document.getElementById(id); }
+function tampil(id){ ['s-pilih','s-login','s-home','s-detail','s-dlogin','s-lupa','s-dosen'].forEach(function(x){ $(x).classList.toggle('hid', x!==id); }); window.scrollTo(0,0); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function pesan(r){ return PESAN[r] || 'Terjadi kesalahan ('+r+'). Coba lagi.'; }
+var tt=null; function toast(t){ var e=$('toast'); e.textContent=t; e.style.display='block'; clearTimeout(tt); tt=setTimeout(function(){e.style.display='none';},2500); }
+
+async function api(body){
+  try{
+    var res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) });
+    return await res.json();
+  }catch(e){ return { ok:false, reason:'jaringan' }; }
+}
+PESAN.jaringan = 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
+PESAN.error = 'Server mengalami kesalahan. Coba lagi.';
+
+function konfirmasi(judul, isi, yaLabel){
+  return new Promise(function(resolve){
+    $('m-judul').textContent=judul; $('m-isi').innerHTML=isi; $('m-yes').textContent=yaLabel||'Ya, simpan';
+    $('m').classList.add('on');
+    function tutup(v){ $('m').classList.remove('on'); $('m-yes').onclick=null; $('m-no').onclick=null; resolve(v); }
+    $('m-yes').onclick=function(){tutup(true);}; $('m-no').onclick=function(){tutup(false);};
+  });
+}
+function badgeStatus(s){ return s==='Dibuka'?'bu':(s==='Ditutup'?'':'wr'); }
+
+/* ===== Mahasiswa ===== */
+$('b-mhs').onclick=function(){ tampil('s-login'); };
+$('b-dsn').onclick=function(){ tampil('s-dlogin'); };
+$('l-back').onclick=$('a-back').onclick=function(){ tampil('s-pilih'); };
+$('l-baru').onchange=function(){ $('w-pin2').classList.toggle('hid', !this.checked); };
+
+$('l-go').onclick=async function(){
+  var nim=$('l-nim').value.trim(), email=$('l-email').value.trim(), pin=$('l-pin').value, baru=$('l-baru').checked;
+  $('l-err').textContent='';
+  if(!/^\d{12}$/.test(nim)) return $('l-err').textContent=PESAN.nim_format;
+  if(!email) return $('l-err').textContent='Isi email students Anda.';
+  if(!/^\d{4}$/.test(pin)) return $('l-err').textContent=PESAN.pin_format;
+  var b={type:'login',nim:nim,email:email,pin:pin}; if(baru) b.pin2=$('l-pin2').value;
+  this.disabled=true; var r=await api(b); this.disabled=false;
+  if(!r.ok) return $('l-err').textContent=pesan(r.reason);
+  S.token=r.token; $('l-pin').value=''; $('l-pin2').value='';
+  await muatHome();
+};
+
+async function muatHome(){
+  var r=await api({type:'home',token:S.token});
+  if(!r.ok){ toast(pesan(r.reason)); S.token=null; return tampil('s-login'); }
+  $('h-nama').textContent=r.nama; $('h-info').textContent='Offering '+r.offering+' · Kelompok '+r.kelompok;
+  var g=$('h-grid'); g.innerHTML='';
+  r.sesi.forEach(function(s){
+    var b=document.createElement('button'); b.className='kartu';
+    b.innerHTML='<b>'+esc(s.label)+'</b><span class="bd '+badgeStatus(s.status)+'">'+esc(s.status)+'</span> <span class="bd">'+s.sudah+' dari '+s.total+' rekan dinilai</span>';
+    b.onclick=function(){ bukaDetail(s.tugas); }; g.appendChild(b);
+  });
+  tampil('s-home');
+}
+$('h-out').onclick=function(){ S.token=null; tampil('s-pilih'); };
+$('d-back').onclick=function(){ muatHome(); };
+
+async function bukaDetail(tugas){
+  var r=await api({type:'detail',token:S.token,tugas:tugas});
+  if(!r.ok){ toast(pesan(r.reason)); if(r.reason==='sesi_habis'){S.token=null;tampil('s-login');} return; }
+  S.tugas=tugas; S.detail=r;
+  $('d-judul').textContent='Tugas: '+r.label;
+  var st=$('d-status'); st.textContent=r.status; st.className='bd '+badgeStatus(r.status);
+  $('d-panduan').textContent=PANDUAN[tugas]||PANDUAN_UMUM;
+  var dt=$('d-diterima');
+  if(r.dirilis && r.diterima && r.diterima.rata!==null){ dt.classList.remove('hid'); dt.innerHTML='<h2>Nilai rata-rata yang Anda terima</h2><div style="font-size:28px;font-weight:600">'+esc(r.diterima.rata)+'</div><p class="ket">Rata-rata dari penilaian rekan satu kelompok. Rincian pemberi dan komentar tidak ditampilkan.</p>'; }
+  else if(r.dirilis){ dt.classList.remove('hid'); dt.innerHTML='<h2>Nilai rata-rata yang Anda terima</h2><p class="ket">Belum ada penilaian dari rekan.</p>'; }
+  else { dt.classList.remove('hid'); dt.innerHTML='<h2>Nilai rata-rata yang Anda terima</h2><p class="ket">Menunggu rilis dari dosen.</p>'; }
+  var list=$('d-list'); list.innerHTML='';
+  r.rekan.forEach(function(a){ list.appendChild(kartuRekan(a, r.status==='Dibuka')); });
+  tampil('s-detail');
+}
+
+function kartuRekan(a, dibuka){
+  var d=document.createElement('div'); d.className='card';
+  var head='<div class="row sp"><b>'+esc(a.nama)+'</b><span class="bd '+(a.sudah?'ok':'wr')+'">'+(a.sudah?'Sudah dinilai: '+esc(a.nilai):'Belum dinilai')+'</span></div>';
+  if(!dibuka){ d.innerHTML=head+(a.sudah?'<p class="ket">Alasan Anda: '+esc(a.komentar)+'</p>':'<p class="ket">Sesi tidak sedang dibuka.</p>'); return d; }
+  d.innerHTML=head+'<label>Nilai (0–'+NILAI_MAKS+')</label><input type="number" min="0" max="'+NILAI_MAKS+'" step="1" class="f-n" value="'+(a.sudah?esc(a.nilai):'')+'">'
+    +'<label>Alasan penilaian (wajib, minimal '+KOMENTAR_MIN+' karakter; hanya dibaca dosen)</label><textarea rows="3" maxlength="500" class="f-k">'+esc(a.komentar)+'</textarea>'
+    +'<p class="err f-e"></p><button class="utama f-s">'+(a.sudah?'Perbarui nilai':'Simpan nilai')+'</button>';
+  d.querySelector('.f-s').onclick=function(){ kirim(d,a,this); };
+  return d;
+}
+
+async function kirim(d,a,btn){
+  var n=d.querySelector('.f-n').value.trim(), k=d.querySelector('.f-k').value.trim(), e=d.querySelector('.f-e'); e.textContent='';
+  if(n===''||!/^\d+$/.test(n)||+n>NILAI_MAKS) return e.textContent=PESAN.nilai_tidak_valid;
+  if(k.length<KOMENTAR_MIN) return e.textContent=PESAN.komentar_pendek;
+  var ya=await konfirmasi('Konfirmasi nilai','Apakah Anda yakin memberikan nilai kepada <b>'+esc(a.nama)+'</b> sebesar <b>'+esc(+n)+'</b>?');
+  if(!ya) return;
+  btn.disabled=true;
+  var r=await api({type:'submit',token:S.token,tugas:S.tugas,nim_dinilai:a.nim,nilai:+n,komentar:k});
+  btn.disabled=false;
+  if(!r.ok){ e.textContent=pesan(r.reason); if(r.reason==='sesi_habis'){S.token=null;tampil('s-login');} return; }
+  toast('Nilai tersimpan'); bukaDetail(S.tugas);
+}
+
+/* ===== Dosen ===== */
+$('a-go').onclick=async function(){
+  $('a-err').textContent=''; this.disabled=true;
+  var r=await api({type:'admin_login',password:$('a-pwd').value}); this.disabled=false;
+  if(!r.ok) return $('a-err').textContent=pesan(r.reason);
+  S.admin=r.token; $('a-pwd').value=''; await muatPanel();
+};
+$('a-lupa').onclick=function(e){ e.preventDefault(); tampil('s-lupa'); };
+$('p-back').onclick=function(){ $('w-baru').classList.add('hid'); S.fp=null; $('p-go').textContent='Verifikasi'; tampil('s-dlogin'); };
+$('p-go').onclick=async function(){
+  var e=$('p-err'); e.textContent=''; this.disabled=true;
+  if(!S.fp){
+    var r=await api({type:'admin_lupa_verif',nama:$('p-nama').value,nip:$('p-nip').value,email:$('p-email').value,hp:$('p-hp').value});
+    this.disabled=false;
+    if(!r.ok) return e.textContent=pesan(r.reason);
+    S.fp=r.token; $('w-baru').classList.remove('hid'); this.textContent='Simpan password baru'; return;
+  }
+  if($('p-b1').value!==$('p-b2').value){ this.disabled=false; return e.textContent='Kedua password baru tidak sama.'; }
+  var x=await api({type:'admin_lupa_set',token:S.fp,password_baru:$('p-b1').value}); this.disabled=false;
+  if(!x.ok){ if(x.reason==='token_habis'){ S.fp=null; $('w-baru').classList.add('hid'); this.textContent='Verifikasi'; } return e.textContent=pesan(x.reason); }
+  S.fp=null; ['p-nama','p-nip','p-email','p-hp','p-b1','p-b2'].forEach(function(i){$(i).value='';}); $('w-baru').classList.add('hid'); this.textContent='Verifikasi';
+  toast('Password diganti. Silakan masuk.'); tampil('s-dlogin');
+};
+$('g-go').onclick=async function(){
+  var e=$('g-err'); e.textContent='';
+  if($('g-b1').value!==$('g-b2').value) return e.textContent='Kedua password baru tidak sama.';
+  this.disabled=true; var r=await api({type:'admin_ganti_pwd',token:S.admin,password_lama:$('g-lama').value,password_baru:$('g-b1').value}); this.disabled=false;
+  if(!r.ok) return e.textContent=pesan(r.reason);
+  ['g-lama','g-b1','g-b2'].forEach(function(i){$(i).value='';}); toast('Password diganti');
+};
+$('x-out').onclick=function(){ S.admin=null; tampil('s-pilih'); };
+
+async function muatPanel(){
+  var r=await api({type:'admin_sesi',token:S.admin});
+  if(!r.ok){ toast(pesan(r.reason)); S.admin=null; return tampil('s-dlogin'); }
+  var tb=$('x-sesi'); tb.innerHTML=''; var tugasSet={};
+  r.sesi.forEach(function(s){
+    tugasSet[s.tugas]=s.label;
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+esc(s.offering)+'</td><td>'+esc(s.label)+'</td><td><select>'+['Draft','Dibuka','Ditutup'].map(function(o){return '<option'+(o===s.status?' selected':'')+'>'+o+'</option>';}).join('')+'</select></td><td><input type="checkbox" style="width:auto"'+(s.dirilis?' checked':'')+'></td><td><button>Simpan</button></td>';
+    tr.querySelector('button').onclick=async function(){
+      var st=tr.querySelector('select').value, di=tr.querySelector('input').checked;
+      if(di && !(await konfirmasi('Rilis rata-rata','Rata-rata akan terlihat oleh mahasiswa untuk <b>'+esc(s.label)+'</b> ('+esc(s.offering)+'). Lanjutkan?','Ya, rilis'))) return;
+      var x=await api({type:'admin_set_sesi',token:S.admin,offering:s.offering,tugas:s.tugas,status:st,dirilis:di});
+      toast(x.ok?'Tersimpan':pesan(x.reason));
+    };
+    tb.appendChild(tr);
+  });
+  var rt=$('r-tugas'); if(!rt.options.length) Object.keys(tugasSet).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=tugasSet[k]; rt.appendChild(o); });
+  tampil('s-dosen');
+}
+
+$('r-load').onclick=async function(){
+  var r=await api({type:'admin_report',token:S.admin,offering:$('r-off').value,tugas:$('r-tugas').value});
+  if(!r.ok) return toast(pesan(r.reason));
+  S.tsv=r.tsv;
+  $('r-body').innerHTML=r.baris.map(function(b){
+    var p=b.penilai.map(function(x){return esc(x.nama)+': <b>'+esc(x.nilai)+'</b>';}).join('<br>')||'—';
+    return '<tr><td>'+b.kelompok+'</td><td>'+esc(b.nim)+'</td><td>'+esc(b.nama)+'</td><td>'+p+'</td><td>'+(b.rata===null?'—':esc(b.rata))+'</td><td><span class="bd '+(b.lengkap?'ok':'wr')+'">'+(b.lengkap?'Lengkap':'Belum lengkap')+'</span></td></tr>';
+  }).join('');
+  $('r-kom').innerHTML=r.komentar.map(function(k){ return '<tr><td>'+esc(k.dari)+'</td><td>'+esc(k.kepada)+'</td><td>'+esc(k.nilai)+'</td><td>'+esc(k.komentar)+'</td></tr>'; }).join('')||'<tr><td colspan="4">Belum ada komentar.</td></tr>';
+};
+$('r-copy').onclick=async function(){
+  if(!S.tsv) return toast('Tampilkan report dulu');
+  try{ await navigator.clipboard.writeText(S.tsv); toast('Tabel disalin. Tempel ke Sheet.'); }
+  catch(e){ var t=document.createElement('textarea'); t.value=S.tsv; document.body.appendChild(t); t.select(); try{document.execCommand('copy'); toast('Tabel disalin. Tempel ke Sheet.');}catch(x){toast('Gagal menyalin');} t.remove(); }
+};
+$('x-reset').onclick=async function(){
+  var nim=$('x-nim').value.trim(); $('x-err').textContent='';
+  if(!/^\d{12}$/.test(nim)) return $('x-err').textContent=PESAN.nim_format;
+  if(!(await konfirmasi('Reset PIN','Reset PIN untuk NIM <b>'+esc(nim)+'</b>? Mahasiswa akan membuat PIN baru saat login berikutnya.','Ya, reset'))) return;
+  var r=await api({type:'admin_reset_pin',token:S.admin,nim:nim});
+  if(!r.ok) return $('x-err').textContent=r.reason==='nim_tidak_ditemukan'?PESAN.nim_tidak_ditemukan_admin:pesan(r.reason);
+  toast('PIN '+r.nama+' direset'); $('x-nim').value='';
+};
+
+tampil('s-pilih');
+</script>
+</body>
+</html>
