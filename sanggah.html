@@ -381,6 +381,8 @@ function cocokBaca(s, b) { return angka(s.didapat) === b.didapat && angka(s.seha
 function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks); }
 // Gambar baru yang poinnya tidak terbaca harus diganti sebelum pengajuan bisa dikirim.
 function perluUlang(s) { return !!s.gambar && !s.membaca && s.terbaca === null; }
+// Soal yang poinnya sudah penuh (misalnya 1 dari 1) tidak punya selisih, jadi tidak perlu disanggah.
+function sudahPenuh(s) { return !s.membaca && !perluUlang(s) && angka(s.seharusnya) > 0 && angka(s.didapat) === angka(s.seharusnya); }
 function infoBaca(s) {
   if (s.membaca) return 'Membaca poin dari gambar…';
   if (s.terbaca === undefined) return '';
@@ -400,7 +402,7 @@ function layarForm(kabar) {
     '<div><span class="lbl">Kategori ujian</span><div class="row">' + ['UTS', 'UAS'].map(function (x) { return '<button data-kat="' + x + '" class="' + (x === M.kategori ? 'aktif' : '') + '" style="min-width:96px">' + x + '</button>'; }).join('') + '</div></div></div>';
   if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + teksPoin(a.poin) + '</b>.' : '') + '</p></div>';
   if (k.buka) {
-    h += '<div class="card"><div><label for="jml">Berapa soal bonus yang Anda dapat di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div>' +
+    h += '<div class="card"><div><label for="jml">Berapa soal bonus yang ingin Anda sanggah di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Soal bonus yang sudah mendapat poin penuh tidak perlu dimasukkan. Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div>' +
       '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, tulisan "Poin … dari …", isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar. Kalau poin tidak terbaca, Anda harus mengupload ulang gambar yang lebih jelas.</div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
       '<div class="kotak merah" id="err" role="alert"></div><div class="kotak hijau" role="status">' + esc(kabar) + '</div>' +
       '<div class="card" style="background:var(--muda);border-color:var(--biru)"><div class="row sp"><div><span class="ket">Total selisih poin bonus</span><div id="total" style="font-size:26px;font-weight:700;color:var(--biru)"></div></div><button class="utama" id="go">' + (a ? 'Perbarui pengajuan' : 'Kirim pengajuan') + '</button></div></div>' +
@@ -433,12 +435,15 @@ function gambarSoal(bisa) {
       '<div class="dua"><div><label for="d' + i + '">Poin yang didapat</label><input id="d' + i + '" data-k="didapat" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.didapat)) + '"' + kunci + '></div>' +
       '<div><label for="s' + i + '">Poin seharusnya (bonus)</label><input id="s' + i + '" data-k="seharusnya" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.seharusnya)) + '"' + kunci + '></div></div>' +
       '<div class="row"><span class="ket">Selisih soal ini</span><span class="bd hijau" data-selisih></span></div><p class="ket" data-baca role="status"></p>' +
+      (bisa ? '<div class="kotak hijau" data-penuh role="status" hidden>Soal ini sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini, lalu kirim soal bonus lainnya.<br><button data-hapus style="margin-top:8px">Hapus soal ini</button>' : 'Ganti gambar dengan soal bonus lain. Kalau tidak ada soal bonus lain, Anda tidak perlu mengirim pengajuan.') + '</div>' : '') +
       '<div><label for="j' + i + '">Jenis masalah</label><select id="j' + i + '" data-k="jenis"' + kunci + '>' + opsi(JENIS, s.jenis) + '</select></div>' +
       '<div><label for="k' + i + '">Komentar (wajib diisi)</label><textarea id="k' + i + '" data-k="komentar" rows="2" maxlength="500" placeholder="Jelaskan masalah pada soal ini"' + kunci + '>' + esc(s.komentar) + '</textarea></div></div></div>';
   }).join('');
   $('daftar-soal').querySelectorAll('[data-i]').forEach(function (kartu) {
     var i = Number(kartu.dataset.i);
     kartu.querySelectorAll('[data-k]').forEach(function (e) { e.oninput = function () { l[i][this.dataset.k] = this.value; l[i].diketik = true; hitung(); }; });
+    var hapus = kartu.querySelector('[data-hapus]');
+    if (hapus) hapus.onclick = function () { l.splice(i, 1); $('jml').value = l.length; galat('err'); gambarSoal(true); };
     pasangSlot(kartu, l[i], i, bisa);
   });
   hitung();
@@ -447,6 +452,7 @@ function hitung() {
   var l = draf(), t = 0;
   $('daftar-soal').querySelectorAll('[data-selisih]').forEach(function (e, i) { var n = selisih(l[i]); t += n; e.textContent = '+' + teksPoin(n); });
   $('daftar-soal').querySelectorAll('[data-baca]').forEach(function (e, i) { e.textContent = infoBaca(l[i]); e.className = perluUlang(l[i]) ? 'kotak merah' : 'ket'; });
+  $('daftar-soal').querySelectorAll('[data-penuh]').forEach(function (e) { e.hidden = !sudahPenuh(l[Number(e.closest('[data-i]').dataset.i)]); });
   if ($('total')) $('total').textContent = '+' + teksPoin(bulat2(t));
 }
 function slotGambar(s, i, bisa) {
@@ -516,6 +522,7 @@ async function kirimPengajuan() {
     else if (s.membaca) salah = n + 'poin masih dibaca dari gambar. Tunggu sebentar, lalu kirim lagi.';
     else if (perluUlang(s)) salah = n + 'poin tidak terbaca di gambar. Upload ulang screenshot yang lebih jelas.';
     else if (isNaN(angka(s.didapat)) || isNaN(angka(s.seharusnya))) salah = n + 'poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma.';
+    else if (sudahPenuh(s)) salah = n + 'sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini sebelum mengirim.' : 'Ganti dengan soal bonus lain yang poinnya belum penuh.');
     else if (angka(s.seharusnya) <= angka(s.didapat)) salah = n + 'poin seharusnya harus lebih besar dari poin yang didapat.';
     else if (!s.komentar.trim()) salah = n + 'komentar wajib diisi.';
   });
