@@ -279,10 +279,10 @@ function layarAkun() {
   $('kirim-kode').onclick = async function () {
     galat('err');
     var tombol = this, email = $('email').value.trim();
-    if (!/@students\.um\.ac\.id$/i.test(email)) return galat('err', PESAN.email_tidak_valid);
+    if (!email) return galat('err', 'Isi email UM Anda.');
     var r = await kirim(tombol, Object.assign({ type: 'kirim_kode', email: email }, calon));
     if (!r.ok) return galat('err', pesan(r));
-    $('info-kode').textContent = (r.uji ? 'Akun uji: kode dikirim ke email dosen pemilik server.' : 'Kode dikirim ke ' + email + '.') + ' Berlaku 10 menit. Kalau belum masuk, periksa folder Spam.';
+    $('info-kode').textContent = 'Kode dikirim ke ' + email + '. Berlaku 10 menit. Kalau belum masuk, periksa folder Spam.';
     $('kode').focus();
     var sisa = 60; tombol.disabled = true;
     (function hitung() {
@@ -294,7 +294,7 @@ function layarAkun() {
   $('go').onclick = async function () {
     galat('err');
     var b = Object.assign({ type: 'daftar', email: $('email').value.trim(), kode: $('kode').value, hp: $('wa').value, pin: $('pin').value, pin2: $('pin2').value }, calon);
-    if (!/@students\.um\.ac\.id$/i.test(b.email)) return galat('err', PESAN.email_tidak_valid);
+    if (!b.email) return galat('err', 'Isi email UM Anda.');
     if (b.kode.length !== 6) return galat('err', 'Masukkan 6 angka kode verifikasi yang dikirim ke email Anda.');
     if (!/^08\d{8,13}$/.test(b.hp)) return galat('err', PESAN.hp_format);
     if (b.pin.length !== 4) return galat('err', PESAN.pin_format);
