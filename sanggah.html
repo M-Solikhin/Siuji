@@ -41,6 +41,7 @@ button.tautan{border:0;background:none;padding:0;min-height:0;color:var(--biru);
 .bd{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e2ebfb;color:var(--biru);white-space:nowrap}
 .hijau{background:#e3f3ea;color:var(--ok)}.kuning{background:#fdf3e3;color:#8a4d00}.merah{background:#fbe9e8;color:var(--bahaya)}.abu{background:#eef0f4;color:#535c6e}
 .kotak{border-radius:8px;padding:11px 14px}
+.ket.cocok{color:var(--ok);font-weight:600}
 .kotak:empty{display:none}
 .biru{background:#e2ebfb;color:var(--biru)}
 .pin{position:relative}
@@ -406,6 +407,11 @@ function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks) 
 function perluUlang(s) { return !!s.gambar && !s.membaca && s.terbaca === null; }
 // Soal yang poinnya sudah penuh (misalnya 1 dari 1) tidak punya selisih, jadi tidak perlu disanggah.
 function sudahPenuh(s) { return !s.membaca && !perluUlang(s) && !(s.terbaca && s.terbaca.bentrok) && angka(s.seharusnya) > 0 && angka(s.didapat) === angka(s.seharusnya); }
+// Hijau bila isian sama dengan gambar, merah bila berbeda atau gambar harus diganti.
+function kelasBaca(s) {
+  if (perluUlang(s) || s.terbaca && (s.terbaca.bentrok || !cocokBaca(s, s.terbaca))) return 'kotak merah';
+  return s.terbaca ? 'ket cocok' : 'ket';
+}
 function infoBaca(s) {
   if (s.membaca) return 'Membaca poin dari gambar…';
   if (s.terbaca === undefined) return '';
@@ -475,7 +481,7 @@ function gambarSoal(bisa) {
 function hitung() {
   var l = draf(), t = 0;
   $('daftar-soal').querySelectorAll('[data-selisih]').forEach(function (e, i) { var n = selisih(l[i]); t += n; e.textContent = '+' + teksPoin(n); });
-  $('daftar-soal').querySelectorAll('[data-baca]').forEach(function (e, i) { e.textContent = infoBaca(l[i]); e.className = perluUlang(l[i]) ? 'kotak merah' : 'ket'; });
+  $('daftar-soal').querySelectorAll('[data-baca]').forEach(function (e, i) { e.textContent = infoBaca(l[i]); e.className = kelasBaca(l[i]); });
   $('daftar-soal').querySelectorAll('[data-penuh]').forEach(function (e) { e.hidden = !sudahPenuh(l[Number(e.closest('[data-i]').dataset.i)]); });
   if ($('total')) $('total').textContent = '+' + teksPoin(bulat2(t));
 }
