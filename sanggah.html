@@ -111,6 +111,7 @@ var PESAN = {
   gambar_kosong: 'Screenshot wajib dipilih untuk semua soal bonus.', gambar_besar: 'Ukuran gambar terlalu besar.', gambar_rusak: 'Gambar tidak bisa dibaca. Pilih file JPG atau PNG.',
   data_berubah: 'Data ini baru saja berubah. Muat ulang data lalu periksa lagi.', bukan_kelas_anda: 'Anda tidak terdaftar di kelas ini.',
   password_salah: 'Password salah.', password_pendek: 'Password baru minimal 8 karakter.', belum_diatur: 'Password dosen belum diatur di Script Properties (sanggah_admin_pwd).',
+  soal_terkunci: 'Soal ini sudah diputuskan dosen, jadi tidak bisa diubah atau dihapus lagi. Tambahkan soal baru kalau ingin mengajukan ulang.',
   poin_setuju_tidak_valid: 'Poin disetujui harus angka lebih dari 0 sampai 100, paling banyak dua angka di belakang koma.',
   waktu_tidak_valid: 'Waktu selesai harus setelah waktu mulai dan belum lewat.', jumlah_file: 'Upload 1 sampai 8 file roster.', file_tidak_valid: 'Isi file roster tidak valid, offering',
   nim_ganda: 'NIM ini muncul di lebih dari satu file:', nim_bukan_kelas: 'NIM ini tidak ada di roster kelas tersebut:', tidak_ditemukan: 'Data tidak ditemukan.', data_tidak_lengkap: 'Data belum lengkap.'
@@ -445,7 +446,8 @@ function layarForm(kabar) {
   if (k.buka) {
     $('jml').value = draf().length;
     $('jml').onchange = function () {
-      var l = draf(), n = Math.max(1, Math.min(MAKS_SOAL, Math.floor(Number(this.value)) || 1));
+      var l = draf(), minJml = Math.max(1, l.filter(function (s) { return s.terkunci; }).length);
+      var n = Math.max(minJml, Math.min(MAKS_SOAL, Math.floor(Number(this.value)) || 1));
       var terisi = l.slice(n).some(function (s) { return s.id || s.gambar || s.komentar; });
       if (terisi && !confirm('Mengurangi jumlah akan menghapus isian soal bonus ke-' + (n + 1) + ' dan seterusnya. Lanjutkan?')) { this.value = l.length; return; }
       l.length = Math.min(l.length, n);
@@ -461,12 +463,13 @@ function kelasStatus(s) { return { Menunggu: 'kuning', Disetujui: 'hijau', Ditol
 function gambarSoal(bisa) {
   var l = draf();
   $('daftar-soal').innerHTML = l.map(function (s, i) {
-    var kunci = bisa ? '' : ' disabled', putusan = s.setuju === undefined ? '' : '<div class="kotak ' + (s.setuju ? 'hijau' : 'merah') + '">' + (s.setuju ? 'Disetujui dosen' + (s.poin === undefined ? '' : ' +' + teksPoin(s.poin) + (s.poin === s.selisih ? '' : ' dari +' + teksPoin(s.selisih) + ' yang diajukan')) : 'Tidak disetujui dosen') + (s.catatan ? ': ' + esc(s.catatan) : '') + '</div>';
-    return '<div class="card soal" style="flex-direction:row" data-i="' + i + '"><div>' + slotGambar(s, i, bisa) + '</div><div>' + putusan +
+    var bebas = bisa && !s.terkunci, kunci = bebas ? '' : ' disabled';
+    var putusan = s.setuju === undefined ? '' : '<div class="kotak ' + (s.setuju ? 'hijau' : 'merah') + '">' + (s.setuju ? 'Disetujui dosen' + (s.poin === undefined ? '' : ' +' + teksPoin(s.poin) + (s.poin === s.selisih ? '' : ' dari +' + teksPoin(s.selisih) + ' yang diajukan')) : 'Tidak disetujui dosen') + (s.catatan ? ': ' + esc(s.catatan) : '') + (s.terkunci ? ' Sudah diputuskan, tidak bisa diubah lagi.' : '') + '</div>';
+    return '<div class="card soal" style="flex-direction:row" data-i="' + i + '"><div>' + slotGambar(s, i, bebas) + '</div><div>' + putusan +
       '<div class="dua"><div><label for="d' + i + '">Poin yang didapat</label><input id="d' + i + '" data-k="didapat" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.didapat)) + '"' + kunci + '></div>' +
       '<div><label for="s' + i + '">Poin seharusnya (bonus)</label><input id="s' + i + '" data-k="seharusnya" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.seharusnya)) + '"' + kunci + '></div></div>' +
       '<div class="row"><span class="ket">Selisih soal ini</span><span class="bd hijau" data-selisih></span></div><p class="ket" data-baca role="status"></p>' +
-      (bisa ? '<div class="kotak hijau" data-penuh role="status" hidden>Soal ini sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini, lalu kirim soal bonus lainnya.<br><button data-hapus style="margin-top:8px">Hapus soal ini</button>' : 'Ganti gambar dengan soal bonus lain. Kalau tidak ada soal bonus lain, Anda tidak perlu mengirim pengajuan.') + '</div>' : '') +
+      (bisa && !s.terkunci ? '<div class="kotak hijau" data-penuh role="status" hidden>Soal ini sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini, lalu kirim soal bonus lainnya.<br><button data-hapus style="margin-top:8px">Hapus soal ini</button>' : 'Ganti gambar dengan soal bonus lain. Kalau tidak ada soal bonus lain, Anda tidak perlu mengirim pengajuan.') + '</div>' : '') +
       '<div><label for="j' + i + '">Jenis masalah</label><select id="j' + i + '" data-k="jenis"' + kunci + '>' + opsi(JENIS, s.jenis) + '</select></div>' +
       '<div><label for="k' + i + '">Komentar (wajib diisi)</label><textarea id="k' + i + '" data-k="komentar" rows="2" maxlength="500" placeholder="Jelaskan masalah pada soal ini"' + kunci + '>' + esc(s.komentar) + '</textarea></div></div></div>';
   }).join('');
@@ -475,7 +478,7 @@ function gambarSoal(bisa) {
     kartu.querySelectorAll('[data-k]').forEach(function (e) { e.oninput = function () { l[i][this.dataset.k] = this.value; l[i].diketik = true; hitung(); }; });
     var hapus = kartu.querySelector('[data-hapus]');
     if (hapus) hapus.onclick = function () { l.splice(i, 1); $('jml').value = l.length; galat('err'); gambarSoal(true); };
-    pasangSlot(kartu, l[i], i, bisa);
+    pasangSlot(kartu, l[i], i, bisa && !l[i].terkunci);
   });
   hitung();
 }
@@ -547,7 +550,7 @@ async function kirimPengajuan() {
   var l = draf(), k = M.data.kelas[M.kelas], salah = '';
   galat('err');
   l.forEach(function (s, i) {
-    if (salah) return;
+    if (salah || s.terkunci) return;      // soal terkunci tidak perlu diperiksa lagi, isinya tidak bisa diubah
     var n = 'Soal bonus ' + (i + 1) + ': ';
     if (!s.gambar && !s.id) salah = n + 'screenshot belum dipilih.';
     else if (s.membaca) salah = n + 'poin masih dibaca dari gambar. Tunggu sebentar, lalu kirim lagi.';
