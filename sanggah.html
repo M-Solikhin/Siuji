@@ -357,8 +357,10 @@ function poinDariTeks(teks) {
   return n[0] <= n[1] && n[1] > 0 ? { didapat: n[0], maks: n[1] } : null;
 }
 // Menghasilkan { didapat, maks }, atau null bila tidak terbaca.
-async function bacaPoin(gambar) {
-  try { return poinDariTeks((await (await siapkanOcr()).recognize(gambar)).data.text); } catch (e) { return null; }
+function bacaPoin(gambar) {
+  var batas = new Promise(function (ok) { setTimeout(ok, 60000, null); });      // koneksi lambat tidak boleh menahan pengiriman
+  var baca = siapkanOcr().then(function (m) { return m.recognize(gambar); }).then(function (r) { return poinDariTeks(r.data.text); }).catch(function () { return null; });
+  return Promise.race([baca, batas]);
 }
 function cocokBaca(s, b) { return angka(s.didapat) === b.didapat && angka(s.seharusnya) === b.maks; }
 function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks); }
@@ -366,7 +368,7 @@ function infoBaca(s) {
   if (s.membaca) return 'Membaca poin dari gambar…';
   if (s.terbaca === undefined) return '';
   if (!s.terbaca) return 'Poin tidak terbaca otomatis. Pastikan tulisan "Poin … dari …" terlihat jelas di gambar, atau isi sendiri.';
-  return cocokBaca(s, s.terbaca) ? 'Terisi dari gambar: ' + teksBaca(s.terbaca) + '. Periksa kembali sebelum mengirim.' : 'Berbeda dari yang terbaca di gambar (' + teksBaca(s.terbaca) + '). Periksa kembali isian Anda.';
+  return cocokBaca(s, s.terbaca) ? 'Terisi dari gambar: ' + teksBaca(s.terbaca) + '. Periksa kembali sebelum mengirim.' : 'Berbeda dari yang terbaca di gambar (' + teksBaca(s.terbaca) + '). Dosen akan memeriksa gambar ini.';
 }
 
 function layarForm(kabar) {
@@ -493,6 +495,7 @@ async function kirimPengajuan() {
     if (salah) return;
     var n = 'Soal bonus ' + (i + 1) + ': ';
     if (!s.gambar && !s.id) salah = n + 'screenshot belum dipilih.';
+    else if (s.membaca) salah = n + 'poin masih dibaca dari gambar. Tunggu sebentar, lalu kirim lagi.';
     else if (isNaN(angka(s.didapat)) || isNaN(angka(s.seharusnya))) salah = n + 'poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma.';
     else if (angka(s.seharusnya) <= angka(s.didapat)) salah = n + 'poin seharusnya harus lebih besar dari poin yang didapat.';
     else if (!s.komentar.trim()) salah = n + 'komentar wajib diisi.';
@@ -501,7 +504,7 @@ async function kirimPengajuan() {
   var kunci = kunciDraf(), kat = M.kategori, baru = !k.ajuan[kat];
   isi.inert = true;      // isian tidak boleh berubah selama pengiriman
   var r = await kirim(this, { type: 'submit', token: M.token, mk: k.mk, periode: k.periode, kategori: kat, soal: l.map(function (s) {
-    return { id: s.id, didapat: angka(s.didapat), seharusnya: angka(s.seharusnya), jenis: s.jenis, komentar: s.komentar, gambar: s.gambar };
+    return { id: s.id, didapat: angka(s.didapat), seharusnya: angka(s.seharusnya), jenis: s.jenis, komentar: s.komentar, gambar: s.gambar, terbaca: s.gambar ? s.terbaca : undefined };
   }) });
   isi.inert = false;
   if (!r.ok) {
@@ -567,7 +570,13 @@ function layarDosen() {
 }
 
 /* ===== Dosen: verifikasi ===== */
-var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Soal bonus'], ['status', 'Status']];
+var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Soal bonus'], ['cek', 'Cek gambar'], ['status', 'Status']];
+// Ringkasan satu pengajuan: apakah poin yang dikirim sama dengan yang terbaca di gambar.
+function cekGambar(a) {
+  var diedit = a.soal.filter(function (s) { return s.terbaca && !cocokBaca(s, s.terbaca); }).length;
+  var kosong = a.soal.filter(function (s) { return !s.terbaca; }).length;
+  return diedit ? 'Diedit (' + diedit + ')' : kosong ? 'Tidak terbaca (' + kosong + ')' : 'Sesuai';
+}
 function filterHtml(id, f) {
   var kelas = Object.values(D.kelas).concat(D.data.ajuan.map(function (a) { return { mk: a.label, off: a.off }; }));
   var mk = unik(kelas.map(function (k) { return k.mk; })).sort();
@@ -588,18 +597,18 @@ function panelVerifikasi() {
 }
 function gambarDaftar() {
   var f = D.f, l = D.data.ajuan.filter(function (a) { return (!f.mk || a.label === f.mk) && (!f.off || a.off === f.off) && (!f.kat || a.kategori === f.kat); });
-  l.forEach(function (a) { a.jumlah = a.soal.length; });
+  l.forEach(function (a) { a.jumlah = a.soal.length; a.cek = cekGambar(a); });
   if (D.urut) l.sort(function (x, y) { var p = x[D.urut], q = y[D.urut]; return (typeof p === 'number' ? p - q : p.localeCompare(q, 'id')) * (D.turun ? -1 : 1); });
   else if (D.turun) l.reverse();
   if (!l.some(function (a) { return a.id === D.pilih; })) D.pilih = l.length ? l[0].id : null;
   $('p-daftar').innerHTML = '<h2>Verifikasi sanggahan</h2><div class="row bawah filter">' + filterHtml('f', f) +
     '<div><label for="f-urut">Urutkan menurut</label><select id="f-urut"><option value="">Waktu masuk</option>' + KOLOM.map(function (k) { return '<option value="' + k[0] + '"' + (D.urut === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
-    '<button id="f-arah">' + (D.turun ? '↓ Turun' : '↑ Naik') + '</button><p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi</p></div>' +
+    '<button id="f-arah">' + (D.turun ? '↓ Turun' : '↑ Naik') + '</button><p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi, ' + l.filter(function (a) { return a.cek !== 'Sesuai'; }).length + ' perlu dicek gambarnya</p></div>' +
     (l.length ? '<div class="tbl"><table class="pilih"><thead><tr>' + KOLOM.map(function (k) {
       var ini = D.urut === k[0];
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : D.turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : D.turun ? '↓' : '↑') + '</span></button></th>';
     }).join('') + '</tr></thead><tbody>' + l.map(function (a) {
-      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></td></tr>';
+      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : /^Diedit/.test(a.cek) ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada pengajuan untuk filter ini.</p>');
   pasangFilter('f', f, gambarDaftar);
   $('f-urut').onchange = function () { D.urut = this.value; D.turun = false; gambarDaftar(); $('f-urut').focus(); };
@@ -671,8 +680,8 @@ async function muatGambar(a) {
     x.baca = x.baca || bacaPoin(x.data);
     x.baca.then(function (t) {
       var beda = t && !cocokBaca(s, t);
-      info.className = beda ? 'kotak kuning' : 'ket';
-      info.textContent = !t ? 'Poin di gambar tidak terbaca otomatis. Periksa sendiri.' : beda ? 'Berbeda dari gambar: terbaca ' + teksBaca(t) + '.' : 'Sesuai gambar: ' + teksBaca(t) + '.';
+      info.className = beda ? 'kotak merah' : 'ket';
+      info.textContent = !t ? 'Poin di gambar tidak terbaca otomatis. Periksa sendiri.' : beda ? 'Poin diedit mahasiswa. Di gambar terbaca ' + teksBaca(t) + '.' : 'Sesuai gambar: ' + teksBaca(t) + '.';
     });
   });
 }
