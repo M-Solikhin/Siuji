@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Peer-Assessment Pemodelan Matematika UM</title>
+<title>Peer-Assessment UM</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{--biru:#0b3d91;--bg:#f4f6fa;--teks:#1d2433;--abu:#5b6577;--garis:#d8dde8;--ok:#1b7f4b;--warn:#a05a00;--bahaya:#b3261e}
 *{box-sizing:border-box}
@@ -12,7 +13,7 @@ header{background:var(--biru);color:#fff;padding:12px 16px;display:flex;align-it
 .logo{width:38px;height:38px;border-radius:50%;background:#fff;color:var(--biru);display:flex;align-items:center;justify-content:center;font-weight:700}
 header h1{font-size:16px;margin:0;font-weight:600}
 header small{opacity:.85;display:block;font-weight:400}
-main{max-width:760px;margin:0 auto;padding:16px}
+main{max-width:820px;margin:0 auto;padding:16px}
 .card{background:#fff;border:1px solid var(--garis);border-radius:12px;padding:16px;margin-bottom:12px}
 h2{font-size:17px;margin:0 0 8px}
 label{display:block;font-size:13px;color:var(--abu);margin:10px 0 4px}
@@ -21,6 +22,7 @@ textarea{resize:vertical}
 button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--garis);background:#fff;cursor:pointer}
 button.utama{background:var(--biru);color:#fff;border-color:var(--biru)}
 button.bahaya{color:var(--bahaya);border-color:var(--bahaya)}
+button.kecil{padding:5px 9px;font-size:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sp{justify-content:space-between}
 .bd{font-size:12px;padding:2px 8px;border-radius:8px;background:#eceff5;color:var(--abu);white-space:nowrap}
@@ -34,37 +36,45 @@ button.bahaya{color:var(--bahaya);border-color:var(--bahaya)}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:6px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:top}
 th{color:var(--abu);font-weight:500}
+th.srt{cursor:pointer;user-select:none}
+th.srt:hover{color:var(--teks)}
 .tbl{overflow-x:auto}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 .modal.on{display:flex}
 .modal .card{max-width:360px;width:100%;margin:0}
 .hid{display:none}
+.pinwrap{position:relative}
+.pinwrap input{padding-right:40px}
+.pinwrap button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border:none;background:transparent;color:var(--abu)}
+.filterbar input{padding:5px 7px;font-size:12px;margin-top:2px}
+.rosbaris{border:1px solid var(--garis);border-radius:8px;padding:8px;margin-bottom:8px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:10;font-size:14px}
 </style>
 </head>
 <body>
-<header><div class="logo">UM</div><h1>Peer-Assessment Pemodelan Matematika<small>Universitas Negeri Malang</small></h1><div class="hid" id="id-bar" style="width:100%;margin-top:6px;font-size:15px;font-weight:600;color:#fff"></div></header>
+<header><div class="logo">UM</div><h1>Peer-Assessment<small>Universitas Negeri Malang</small></h1><div class="hid" id="id-bar" style="width:100%;margin-top:6px;font-size:15px;font-weight:600;color:#fff"></div></header>
 <main>
 
 <section id="s-pilih" class="hid">
   <div class="card"><h2>Masuk</h2>
-    <p class="ket" style="margin-bottom:12px">Penilaian rekan satu kelompok untuk tugas Pemodelan Matematika.</p>
+    <p class="ket" style="margin-bottom:12px">Penilaian rekan satu kelompok.</p>
     <div class="row"><button class="utama" id="b-mhs">Masuk sebagai mahasiswa</button><button id="b-dsn">Masuk sebagai dosen</button></div>
   </div>
 </section>
 
 <section id="s-login" class="hid">
   <div class="card"><h2>Login mahasiswa</h2>
+    <label for="l-mk">Mata kuliah</label><select id="l-mk"><option value="">Memuat...</option></select>
+    <label for="l-offering">Offering</label><select id="l-offering"><option value="">Pilih mata kuliah dahulu</option></select>
     <label for="l-nim">NIM</label><input id="l-nim" inputmode="numeric" maxlength="12" autocomplete="off">
     <label for="l-email">Email students (@students.um.ac.id)</label><input id="l-email" type="email" autocomplete="off">
-    <label for="l-pin">PIN 4 digit</label><input id="l-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <label for="l-pin">PIN 4 digit</label>
+    <div class="pinwrap"><input id="l-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><button type="button" class="mata" data-for="l-pin">lihat</button></div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--teks)"><input id="l-baru" type="checkbox" style="width:auto"> Ini login pertama saya (buat PIN)</label>
     <div id="w-pin2" class="hid">
-      <label for="l-pin2">Ketik ulang PIN</label><input id="l-pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+      <label for="l-pin2">Ketik ulang PIN</label>
+      <div class="pinwrap"><input id="l-pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><button type="button" class="mata" data-for="l-pin2">lihat</button></div>
       <label for="l-nama">Nama lengkap (sesuai data dosen)</label><input id="l-nama" autocomplete="off">
-      <label for="l-mk">Mata kuliah</label><input id="l-mk" value="Pemodelan Matematika" disabled>
-      <label for="l-offering">Offering</label>
-      <select id="l-offering"><option value="">Pilih offering</option><option value="PG">PG</option><option value="PL">PL</option></select>
       <label for="l-wa">No. WhatsApp</label><input id="l-wa" inputmode="numeric" placeholder="08xxxxxxxxxx" autocomplete="off">
       <p class="ket">Dipakai dosen untuk konfirmasi via WA bila perlu. Ingat PIN Anda; bila lupa, hubungi dosen via WA dengan menyebut NIM untuk reset.</p>
     </div>
@@ -111,10 +121,43 @@ th{color:var(--abu);font-weight:500}
 
 <section id="s-dosen" class="hid">
   <div class="card"><div class="row sp"><h2 style="margin:0">Panel dosen</h2><button id="x-out">Keluar</button></div></div>
-  <div class="card"><h2>Pengaturan sesi</h2><div class="tbl"><table><thead><tr><th>Off</th><th>Tugas</th><th>Status</th><th>Rilis rata-rata</th><th></th></tr></thead><tbody id="x-sesi"></tbody></table></div></div>
+
+  <div class="card"><h2>Mata kuliah</h2>
+    <div class="tbl"><table><thead><tr><th>MK</th><th>Tahun Ajaran</th><th>Semester</th><th>Status</th><th>Dibuka pada</th><th></th></tr></thead><tbody id="mk-list"></tbody></table></div>
+    <p class="ket" id="mk-kosong"></p>
+  </div>
+
+  <div class="card"><h2>Buka MK baru / perbarui roster</h2>
+    <p class="ket">Upload file .xlsx roster (sampai 8 file, 1 file per offering). Data NIM yang sudah ada akan diperbarui (Nama/Kelompok/Offering), data NIM baru ditambahkan — data lama TIDAK pernah dihapus.</p>
+    <label for="bk-mk">Nama mata kuliah</label><input id="bk-mk" placeholder="Contoh: Pemodelan Matematika" autocomplete="off">
+    <div class="row">
+      <div style="flex:1;min-width:140px"><label for="bk-ta">Tahun Ajaran</label><input id="bk-ta" placeholder="Contoh: 2627" autocomplete="off"></div>
+      <div style="flex:1;min-width:140px"><label for="bk-smt">Semester</label><select id="bk-smt"><option value="">Pilih</option><option>Gasal</option><option>Genap</option><option>Pendek</option></select></div>
+    </div>
+    <label for="bk-sheet">Nama sheet roster di file .xlsx</label><input id="bk-sheet" placeholder="Contoh: NA" autocomplete="off">
+    <p class="ket">Sheet ini harus memuat kolom NIM, Nama, dan Kelompok (nama kolom tidak harus persis sama, cukup memuat kata tsb).</p>
+    <div id="bk-files"></div>
+    <div class="row" style="margin-top:8px"><button id="bk-tambah">+ Tambah file offering</button></div>
+    <p class="err" id="bk-err"></p>
+    <div class="row" style="margin-top:10px"><button class="utama" id="bk-go">Buka MK</button></div>
+  </div>
+
+  <div class="card"><h2>Pengaturan sesi</h2>
+    <label for="x-mk">Mata kuliah</label><select id="x-mk"></select>
+    <div class="tbl" style="margin-top:8px"><table><thead><tr><th>Off</th><th>Tugas</th><th>Status</th><th>Rilis rata-rata</th><th></th></tr></thead><tbody id="x-sesi"></tbody></table></div>
+  </div>
   <div class="card"><h2>Report nilai</h2>
-    <div class="row"><select id="r-off" style="width:auto"><option>PG</option><option>PL</option></select><select id="r-tugas" style="width:auto"></select><button class="utama" id="r-load">Tampilkan</button><button id="r-copy">Salin tabel</button></div>
-    <div class="tbl" style="margin-top:10px"><table><thead><tr><th>Kel</th><th>NIM</th><th>Nama</th><th>Penilai</th><th>Rata-rata</th><th>Status</th></tr></thead><tbody id="r-body"></tbody></table></div>
+    <div class="row"><select id="r-off" style="width:auto"></select><select id="r-tugas" style="width:auto"></select><button class="utama" id="r-load">Tampilkan</button><button id="r-copy">Salin tabel</button></div>
+    <div class="row filterbar" style="margin-top:8px">
+      <input id="f-kel" placeholder="Filter kelompok" style="max-width:130px">
+      <input id="f-nim" placeholder="Filter NIM" style="max-width:150px">
+      <input id="f-nama" placeholder="Filter nama" style="max-width:180px">
+      <select id="f-status" style="max-width:150px"><option value="">Semua status</option><option value="ok">Lengkap</option><option value="wr">Belum lengkap</option></select>
+    </div>
+    <div class="tbl" style="margin-top:10px"><table><thead><tr>
+      <th class="srt" data-k="kelompok">Kel</th><th class="srt" data-k="nim">NIM</th><th class="srt" data-k="nama">Nama</th>
+      <th>Penilai</th><th class="srt" data-k="rata">Rata-rata</th><th class="srt" data-k="lengkap">Status</th>
+    </tr></thead><tbody id="r-body"></tbody></table></div>
     <h2 style="margin-top:16px">Komentar (hanya terlihat oleh dosen)</h2><div class="tbl"><table><thead><tr><th>Dari</th><th>Kepada</th><th>Nilai</th><th>Alasan</th></tr></thead><tbody id="r-kom"></tbody></table></div>
   </div>
   <div class="card"><h2>Ganti password dosen</h2>
@@ -123,7 +166,11 @@ th{color:var(--abu);font-weight:500}
     <label for="g-b2">Ulangi password baru</label><input id="g-b2" type="password" autocomplete="new-password">
     <p class="err" id="g-err"></p><button id="g-go">Ganti password</button></div>
   <div class="card"><h2>Reset PIN mahasiswa</h2>
-    <div class="row"><input id="x-nim" placeholder="NIM 12 digit" inputmode="numeric" maxlength="12" style="max-width:220px"><button class="bahaya" id="x-reset">Reset PIN</button></div>
+    <div class="row">
+      <select id="x-reset-mk" style="max-width:220px"></select>
+      <input id="x-nim" placeholder="NIM 12 digit" inputmode="numeric" maxlength="12" style="max-width:220px">
+      <button class="bahaya" id="x-reset">Reset PIN</button>
+    </div>
     <p class="err" id="x-err"></p></div>
 </section>
 </main>
@@ -135,22 +182,25 @@ th{color:var(--abu);font-weight:500}
 /* ===== KONFIGURASI (sesuaikan) ===== */
 var API_URL = 'https://script.google.com/macros/s/AKfycbx3nKXszEqbYRgCYRGZRWgKZu8dRd8TYNdOaSUcQtwofDGfMHqgjtpXSxXr8nsEMigLgA/exec';
 var NILAI_MAKS = 85, KOMENTAR_MIN = 20;
-var MK_NAME = 'Pemodelan Matematika';
 var PANDUAN_UMUM = 'Panduan: keterlibatan dan kehadiran, kontribusi, tanggung jawab dan ketepatan waktu, kerja sama. Nilai 0 bila tidak ada kontribusi; 85 adalah nilai maksimum untuk nilai A.';
 var PANDUAN = { terjemahan: '', soal: '', presentasi: '', poster: '', video: '' };   // ← isi bila ingin panduan khusus per tugas
 var PESAN = {
   nim_format:'NIM harus 12 digit angka.', pin_format:'PIN harus 4 digit angka.', terkunci:'Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.',
-  nim_tidak_ditemukan:'NIM tidak terdaftar di kelas ini.', pin_baru_tidak_cocok:'Jika ini login pertama, centang kotak "login pertama" dan ketik ulang PIN yang sama.',
+  nim_tidak_di_mk:'NIM tidak terdaftar di mata kuliah ini.', nim_tidak_di_offering:'NIM terdaftar di mata kuliah ini, tetapi bukan di offering yang dipilih.',
+  mk_wajib:'Pilih mata kuliah.', mk_tidak_aktif:'Mata kuliah ini sedang tidak dibuka untuk penilaian.', offering_wajib:'Pilih offering.',
+  pin_baru_tidak_cocok:'Jika ini login pertama, centang kotak "login pertama" dan ketik ulang PIN yang sama.',
   email_tidak_valid:'Email harus berakhiran @students.um.ac.id dan memuat NIM atau nama Anda.', email_beda:'Email berbeda dari yang terdaftar saat login pertama.',
   pin_salah:'PIN salah.', sesi_habis:'Sesi login habis. Silakan masuk lagi.', sesi_tertutup:'Sesi penilaian ini tidak sedang dibuka.',
   tidak_boleh_diri_sendiri:'Tidak dapat menilai diri sendiri.', bukan_rekan_sekelompok:'Hanya rekan satu kelompok yang dapat dinilai.',
   nilai_tidak_valid:'Nilai harus bilangan bulat 0 sampai 85.', komentar_pendek:'Alasan minimal 20 karakter.', komentar_panjang:'Alasan maksimal 500 karakter.',
   password_salah:'Password salah.', password_lama_salah:'Password lama salah.', password_pendek:'Password baru minimal 8 karakter.',
   identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.',
-  nama_tidak_cocok:'Nama tidak sesuai data yang terdaftar di kelas ini.', offering_tidak_cocok:'Offering yang dipilih tidak sesuai data Anda.', hp_format:'No. WhatsApp harus diawali 08 dan hanya berisi angka.'
+  nama_tidak_cocok:'Nama tidak sesuai data yang terdaftar.', hp_format:'No. WhatsApp harus diawali 08 dan hanya berisi angka.',
+  mk_tidak_ditemukan:'Mata kuliah belum pernah dibuka.', tahun_ajaran_wajib:'Isi Tahun Ajaran.', semester_tidak_valid:'Pilih semester.',
+  roster_kosong:'Belum ada file roster yang diproses.', roster_terlalu_banyak_file:'Maksimal 8 file sekaligus.', parameter_tidak_valid:'Offering/tugas tidak valid untuk mata kuliah ini.'
 };
 
-var S = { token:null, nim:null, admin:null, tugas:null, detail:null, tsv:'' };
+var S = { token:null, nim:null, admin:null, tugas:null, detail:null, tsv:'', mkDipilih:null, laporanBaris:[], sortKey:null, sortArah:1 };
 function $(id){ return document.getElementById(id); }
 function tampil(id){ ['s-pilih','s-login','s-home','s-detail','s-dlogin','s-lupa','s-dosen'].forEach(function(x){ $(x).classList.toggle('hid', x!==id); }); window.scrollTo(0,0); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -176,11 +226,36 @@ function konfirmasi(judul, isi, yaLabel){
 }
 function badgeStatus(s){ return s==='Dibuka'?'bu':(s==='Ditutup'?'':'wr'); }
 
+/* lihat/sembunyikan PIN */
+document.querySelectorAll('.mata').forEach(function(btn){
+  btn.onclick=function(){
+    var inp=$(this.dataset.for);
+    var tampilkan = inp.type==='password';
+    inp.type = tampilkan ? 'text' : 'password';
+    this.textContent = tampilkan ? 'sembunyikan' : 'lihat';
+  };
+});
+
 /* ===== Mahasiswa ===== */
-$('b-mhs').onclick=function(){ tampil('s-login'); };
+$('b-mhs').onclick=async function(){ tampil('s-login'); await muatDaftarMKMhs(); };
 $('b-dsn').onclick=function(){ tampil('s-dlogin'); };
 $('l-back').onclick=$('a-back').onclick=function(){ tampil('s-pilih'); };
 $('l-baru').onchange=function(){ $('w-pin2').classList.toggle('hid', !this.checked); };
+
+async function muatDaftarMKMhs(){
+  var sel=$('l-mk'); sel.innerHTML='<option value="">Memuat...</option>';
+  var r=await api({type:'daftar_mk'});
+  sel.innerHTML='<option value="">Pilih mata kuliah</option>';
+  if(r.ok) r.daftar.forEach(function(m){ var o=document.createElement('option'); o.value=m.mk; o.textContent=m.mk+' ('+m.tahunAjaran+' '+m.semester+')'; sel.appendChild(o); });
+  $('l-offering').innerHTML='<option value="">Pilih mata kuliah dahulu</option>';
+}
+$('l-mk').onchange=async function(){
+  var mk=this.value, sel=$('l-offering'); sel.innerHTML='<option value="">Memuat...</option>';
+  if(!mk){ sel.innerHTML='<option value="">Pilih mata kuliah dahulu</option>'; return; }
+  var r=await api({type:'daftar_offering', mk:mk});
+  sel.innerHTML='<option value="">Pilih offering</option>';
+  if(r.ok) r.offering.forEach(function(o){ var op=document.createElement('option'); op.value=o; op.textContent=o; sel.appendChild(op); });
+};
 
 function titleCase(s){ return s.replace(/\b\w/g, function(c){ return c.toUpperCase(); }); }
 $('l-nim').oninput=function(){ this.value=this.value.replace(/\D/g,'').slice(0,12); };
@@ -188,19 +263,21 @@ $('l-nama').oninput=function(){ var v=this.value.replace(/[^A-Za-z\s.'-]/g,''); 
 $('l-wa').oninput=function(){ var v=this.value.replace(/\D/g,''); if(v && v[0]!=='0') v='0'+v; this.value=v; };
 
 $('l-go').onclick=async function(){
+  var mk=$('l-mk').value, offering=$('l-offering').value;
   var nim=$('l-nim').value.trim(), email=$('l-email').value.trim(), pin=$('l-pin').value, baru=$('l-baru').checked;
   $('l-err').textContent='';
+  if(!mk) return $('l-err').textContent=PESAN.mk_wajib;
+  if(!offering) return $('l-err').textContent=PESAN.offering_wajib;
   if(!/^\d{12}$/.test(nim)) return $('l-err').textContent=PESAN.nim_format;
   if(!email) return $('l-err').textContent='Isi email students Anda.';
   if(!/^\d{4}$/.test(pin)) return $('l-err').textContent=PESAN.pin_format;
-  var b={type:'login',nim:nim,email:email,pin:pin};
+  var b={type:'login',mk:mk,offering:offering,nim:nim,email:email,pin:pin};
   if(baru){
     b.pin2=$('l-pin2').value;
     b.nama=$('l-nama').value.trim();
-    b.offering=$('l-offering').value;
     b.hp=$('l-wa').value.trim();
     if(!b.nama) return $('l-err').textContent='Isi nama lengkap Anda.';
-    if(!b.offering) return $('l-err').textContent='Pilih offering Anda.';
+    if(b.pin2!==pin) return $('l-err').textContent=PESAN.pin_baru_tidak_cocok;
     if(!/^08\d{8,13}$/.test(b.hp)) return $('l-err').textContent=PESAN.hp_format;
   }
   this.disabled=true; var r=await api(b); this.disabled=false;
@@ -212,8 +289,8 @@ $('l-go').onclick=async function(){
 async function muatHome(){
   var r=await api({type:'home',token:S.token});
   if(!r.ok){ toast(pesan(r.reason)); S.token=null; return tampil('s-login'); }
-  $('h-nama').textContent=r.nama; $('h-info').textContent='Offering '+r.offering+' · Kelompok '+r.kelompok;
-  $('id-bar').textContent=r.nama+' · NIM '+S.nim+' · Offering '+r.offering+' · '+MK_NAME;
+  $('h-nama').textContent=r.nama; $('h-info').textContent=r.mk+' · Offering '+r.offering+' · Kelompok '+r.kelompok+' · '+(r.semester||'')+' '+(r.tahunAjaran||'');
+  $('id-bar').textContent=r.nama+' · NIM '+S.nim+' · '+r.mk+' · Offering '+r.offering;
   $('id-bar').classList.remove('hid');
   var g=$('h-grid'); g.innerHTML='';
   r.sesi.forEach(function(s){
@@ -299,47 +376,206 @@ $('g-go').onclick=async function(){
 $('x-out').onclick=function(){ S.admin=null; tampil('s-pilih'); };
 
 async function muatPanel(){
-  var r=await api({type:'admin_sesi',token:S.admin});
-  if(!r.ok){ toast(pesan(r.reason)); S.admin=null; return tampil('s-dlogin'); }
-  var tb=$('x-sesi'); tb.innerHTML=''; var tugasSet={};
+  await muatDaftarMKAdmin();
+  await muatSesiUntukMK();
+  tampil('s-dosen');
+}
+
+async function muatDaftarMKAdmin(){
+  var r=await api({type:'admin_daftar_mk',token:S.admin});
+  if(!r.ok){ toast(pesan(r.reason)); S.admin=null; tampil('s-dlogin'); return; }
+  var tb=$('mk-list'); tb.innerHTML='';
+  $('mk-kosong').textContent = r.daftar.length ? '' : 'Belum ada mata kuliah yang pernah dibuka.';
+  r.daftar.forEach(function(m){
+    var tr=document.createElement('tr');
+    var aktif = m.status==='Aktif';
+    tr.innerHTML='<td>'+esc(m.mk)+'</td><td>'+esc(m.tahunAjaran)+'</td><td>'+esc(m.semester)+'</td>'
+      +'<td><span class="bd '+(aktif?'ok':'')+'">'+esc(m.status)+'</span></td><td>'+esc(m.dibukaPada)+'</td>'
+      +'<td><button class="kecil">'+(aktif?'Tutup':'Buka kembali')+'</button></td>';
+    tr.querySelector('button').onclick=async function(){
+      var x=await api({type: aktif?'admin_tutup_mk':'admin_buka_kembali_mk', token:S.admin, mk:m.mk});
+      if(!x.ok) return toast(pesan(x.reason));
+      toast('Tersimpan'); await muatDaftarMKAdmin(); await muatSesiUntukMK();
+    };
+    tb.appendChild(tr);
+  });
+  var selMk=$('x-mk'), selReset=$('x-reset-mk');
+  var mkSaatIni = selMk.value;
+  [selMk, selReset].forEach(function(sel){ sel.innerHTML=''; });
+  r.daftar.forEach(function(m){
+    [selMk, selReset].forEach(function(sel){ var o=document.createElement('option'); o.value=m.mk; o.textContent=m.mk; sel.appendChild(o); });
+  });
+  if(r.daftar.some(function(m){return m.mk===mkSaatIni;})) selMk.value = mkSaatIni;
+}
+$('x-mk').onchange=function(){ muatSesiUntukMK(); };
+
+async function muatSesiUntukMK(){
+  var mk=$('x-mk').value;
+  var tb=$('x-sesi'); tb.innerHTML='';
+  $('r-off').innerHTML=''; $('r-tugas').innerHTML='';
+  if(!mk) return;
+  var r=await api({type:'admin_sesi',token:S.admin,mk:mk});
+  if(!r.ok) return toast(pesan(r.reason));
+  var tugasSet={}, offSet=[];
   r.sesi.forEach(function(s){
     tugasSet[s.tugas]=s.label;
+    if(offSet.indexOf(s.offering)<0) offSet.push(s.offering);
     var tr=document.createElement('tr');
     tr.innerHTML='<td>'+esc(s.offering)+'</td><td>'+esc(s.label)+'</td><td><select>'+['Draft','Dibuka','Ditutup'].map(function(o){return '<option'+(o===s.status?' selected':'')+'>'+o+'</option>';}).join('')+'</select></td><td><input type="checkbox" style="width:auto"'+(s.dirilis?' checked':'')+'></td><td><button>Simpan</button></td>';
     tr.querySelector('button').onclick=async function(){
       var st=tr.querySelector('select').value, di=tr.querySelector('input').checked;
       if(di && !(await konfirmasi('Rilis rata-rata','Rata-rata akan terlihat oleh mahasiswa untuk <b>'+esc(s.label)+'</b> ('+esc(s.offering)+'). Lanjutkan?','Ya, rilis'))) return;
-      var x=await api({type:'admin_set_sesi',token:S.admin,offering:s.offering,tugas:s.tugas,status:st,dirilis:di});
+      var x=await api({type:'admin_set_sesi',token:S.admin,mk:mk,offering:s.offering,tugas:s.tugas,status:st,dirilis:di});
       toast(x.ok?'Tersimpan':pesan(x.reason));
     };
     tb.appendChild(tr);
   });
-  var rt=$('r-tugas'); if(!rt.options.length) Object.keys(tugasSet).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=tugasSet[k]; rt.appendChild(o); });
-  tampil('s-dosen');
+  offSet.forEach(function(o){ var op=document.createElement('option'); op.value=o; op.textContent=o; $('r-off').appendChild(op); });
+  Object.keys(tugasSet).forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=tugasSet[k]; $('r-tugas').appendChild(o); });
 }
 
 $('r-load').onclick=async function(){
-  var r=await api({type:'admin_report',token:S.admin,offering:$('r-off').value,tugas:$('r-tugas').value});
+  var mk=$('x-mk').value;
+  if(!mk) return toast('Pilih mata kuliah dahulu');
+  var r=await api({type:'admin_report',token:S.admin,mk:mk,offering:$('r-off').value,tugas:$('r-tugas').value});
   if(!r.ok) return toast(pesan(r.reason));
-  S.tsv=r.tsv;
-  $('r-body').innerHTML=r.baris.map(function(b){
+  S.tsv=r.tsv; S.laporanBaris=r.baris;
+  $('r-kom').innerHTML=r.komentar.map(function(k){ return '<tr><td>'+esc(k.dari)+'</td><td>'+esc(k.kepada)+'</td><td>'+esc(k.nilai)+'</td><td>'+esc(k.komentar)+'</td></tr>'; }).join('')||'<tr><td colspan="4">Belum ada komentar.</td></tr>';
+  gambarLaporan();
+};
+function gambarLaporan(){
+  var kf=$('f-kel').value.trim().toLowerCase(), nf=$('f-nim').value.trim().toLowerCase(), namf=$('f-nama').value.trim().toLowerCase(), sf=$('f-status').value;
+  var baris = S.laporanBaris.filter(function(b){
+    if(kf && String(b.kelompok).toLowerCase().indexOf(kf)<0) return false;
+    if(nf && b.nim.toLowerCase().indexOf(nf)<0) return false;
+    if(namf && b.nama.toLowerCase().indexOf(namf)<0) return false;
+    if(sf==='ok' && !b.lengkap) return false;
+    if(sf==='wr' && b.lengkap) return false;
+    return true;
+  });
+  if(S.sortKey){
+    baris = baris.slice().sort(function(a,b){
+      var x=a[S.sortKey], y=b[S.sortKey];
+      if(S.sortKey==='lengkap'){ x=x?1:0; y=y?1:0; }
+      if(x===null) x = S.sortKey==='rata' ? -1 : x;
+      if(y===null) y = S.sortKey==='rata' ? -1 : y;
+      if(typeof x==='string') return S.sortArah * x.localeCompare(y);
+      return S.sortArah * ((x>y)-(x<y));
+    });
+  }
+  $('r-body').innerHTML=baris.map(function(b){
     var p=b.penilai.map(function(x){return esc(x.nama)+': <b>'+esc(x.nilai)+'</b>';}).join('<br>')||'—';
     return '<tr><td>'+b.kelompok+'</td><td>'+esc(b.nim)+'</td><td>'+esc(b.nama)+'</td><td>'+p+'</td><td>'+(b.rata===null?'—':esc(b.rata))+'</td><td><span class="bd '+(b.lengkap?'ok':'wr')+'">'+(b.lengkap?'Lengkap':'Belum lengkap')+'</span></td></tr>';
-  }).join('');
-  $('r-kom').innerHTML=r.komentar.map(function(k){ return '<tr><td>'+esc(k.dari)+'</td><td>'+esc(k.kepada)+'</td><td>'+esc(k.nilai)+'</td><td>'+esc(k.komentar)+'</td></tr>'; }).join('')||'<tr><td colspan="4">Belum ada komentar.</td></tr>';
-};
+  }).join('') || '<tr><td colspan="6">Tidak ada data yang cocok dengan filter.</td></tr>';
+}
+['f-kel','f-nim','f-nama'].forEach(function(id){ $(id).oninput=function(){ if(S.laporanBaris.length) gambarLaporan(); }; });
+$('f-status').onchange=function(){ if(S.laporanBaris.length) gambarLaporan(); };
+document.querySelectorAll('th.srt').forEach(function(th){
+  th.onclick=function(){
+    var k=this.dataset.k;
+    if(S.sortKey===k) S.sortArah=-S.sortArah; else { S.sortKey=k; S.sortArah=1; }
+    if(S.laporanBaris.length) gambarLaporan();
+  };
+});
 $('r-copy').onclick=async function(){
   if(!S.tsv) return toast('Tampilkan report dulu');
   try{ await navigator.clipboard.writeText(S.tsv); toast('Tabel disalin. Tempel ke Sheet.'); }
   catch(e){ var t=document.createElement('textarea'); t.value=S.tsv; document.body.appendChild(t); t.select(); try{document.execCommand('copy'); toast('Tabel disalin. Tempel ke Sheet.');}catch(x){toast('Gagal menyalin');} t.remove(); }
 };
 $('x-reset').onclick=async function(){
-  var nim=$('x-nim').value.trim(); $('x-err').textContent='';
+  var mk=$('x-reset-mk').value, nim=$('x-nim').value.trim(); $('x-err').textContent='';
+  if(!mk) return $('x-err').textContent='Pilih mata kuliah.';
   if(!/^\d{12}$/.test(nim)) return $('x-err').textContent=PESAN.nim_format;
   if(!(await konfirmasi('Reset PIN','Reset PIN untuk NIM <b>'+esc(nim)+'</b>? Mahasiswa akan membuat PIN baru saat login berikutnya.','Ya, reset'))) return;
-  var r=await api({type:'admin_reset_pin',token:S.admin,nim:nim});
+  var r=await api({type:'admin_reset_pin',token:S.admin,mk:mk,nim:nim});
   if(!r.ok) return $('x-err').textContent=r.reason==='nim_tidak_ditemukan'?PESAN.nim_tidak_ditemukan_admin:pesan(r.reason);
   toast('PIN '+r.nama+' direset'); $('x-nim').value='';
+};
+
+/* ===== Buka MK (upload roster .xlsx) ===== */
+var bkFileCount=0;
+function bkTambahBaris(){
+  if(bkFileCount>=8) return toast('Maksimal 8 file sekaligus');
+  bkFileCount++;
+  var div=document.createElement('div'); div.className='row rosbaris';
+  div.innerHTML='<input class="bk-off" placeholder="Offering (contoh: A)" style="max-width:160px">'
+    +'<input class="bk-file" type="file" accept=".xlsx">'
+    +'<button type="button" class="bahaya kecil bk-hapus">Hapus</button>';
+  div.querySelector('.bk-hapus').onclick=function(){ div.remove(); bkFileCount--; };
+  $('bk-files').appendChild(div);
+}
+$('bk-tambah').onclick=bkTambahBaris;
+bkTambahBaris();
+
+function cariKolom(header, pola){
+  for(var i=0;i<header.length;i++){ if(pola.test(String(header[i]||''))) return i; }
+  return -1;
+}
+function parseRosterFile(workbook, namaSheet){
+  var sheet = workbook.Sheets[namaSheet];
+  if(!sheet) throw new Error('Sheet "'+namaSheet+'" tidak ditemukan di file ini.');
+  var data = XLSX.utils.sheet_to_json(sheet, { header:1, defval:'' });
+  var baris=-1, header=null;
+  for(var i=0;i<Math.min(data.length,40);i++){
+    var idx = cariKolom(data[i], /nim/i);
+    if(idx>=0){ baris=i; header=data[i]; break; }
+  }
+  if(baris<0) throw new Error('Tidak ditemukan baris header berisi kolom "NIM" di sheet "'+namaSheet+'".');
+  var cNim=cariKolom(header,/nim/i), cNama=cariKolom(header,/nama/i), cKel=cariKolom(header,/kelompok/i);
+  if(cNim<0 || cNama<0) throw new Error('Kolom NIM/Nama tidak ditemukan di sheet "'+namaSheet+'".');
+  var rows=[];
+  for(var r=baris+1;r<data.length;r++){
+    var row=data[r]; if(!row) continue;
+    var nim=String(row[cNim]||'').trim().replace(/\D/g,'');
+    var nama=String(row[cNama]||'').trim();
+    if(!nim && !nama) continue;
+    if(!/^\d{12}$/.test(nim)) continue;
+    rows.push({ nim:nim, nama:nama, kelompok: cKel>=0 ? row[cKel] : '' });
+  }
+  return rows;
+}
+
+$('bk-go').onclick=async function(){
+  var e=$('bk-err'); e.textContent='';
+  var mk=$('bk-mk').value.trim(), ta=$('bk-ta').value.trim(), smt=$('bk-smt').value, sheetName=$('bk-sheet').value.trim();
+  if(!mk) return e.textContent='Isi nama mata kuliah.';
+  if(!ta) return e.textContent='Isi Tahun Ajaran.';
+  if(!smt) return e.textContent='Pilih semester.';
+  if(!sheetName) return e.textContent='Isi nama sheet roster.';
+  var baris = document.querySelectorAll('#bk-files .rosbaris');
+  if(!baris.length) return e.textContent='Tambahkan minimal satu file.';
+  if(baris.length>8) return e.textContent=PESAN.roster_terlalu_banyak_file;
+
+  var roster=[];
+  this.disabled=true;
+  try{
+    for(var i=0;i<baris.length;i++){
+      var off=baris[i].querySelector('.bk-off').value.trim().toUpperCase();
+      var fileInput=baris[i].querySelector('.bk-file');
+      var file=fileInput.files[0];
+      if(!off){ e.textContent='Isi offering untuk setiap file.'; this.disabled=false; return; }
+      if(!file){ e.textContent='Pilih file untuk offering '+off+'.'; this.disabled=false; return; }
+      var buf=await file.arrayBuffer();
+      var wb=XLSX.read(buf, {type:'array'});
+      var rows=parseRosterFile(wb, sheetName);
+      if(!rows.length){ e.textContent='Tidak ada baris NIM valid (12 digit) ditemukan untuk offering '+off+'.'; this.disabled=false; return; }
+      roster.push({ offering: off, rows: rows });
+    }
+  }catch(err){
+    this.disabled=false;
+    return e.textContent = 'Gagal membaca file: '+err.message;
+  }
+
+  var ya = await konfirmasi('Buka mata kuliah', 'Buka/perbarui <b>'+esc(mk)+'</b> ('+esc(ta)+' '+esc(smt)+') dengan '+roster.length+' file roster? Data NIM yang sudah ada akan diperbarui, NIM lama tidak dihapus.', 'Ya, buka');
+  if(!ya){ this.disabled=false; return; }
+
+  var r = await api({ type:'admin_buka_mk', token:S.admin, mk:mk, tahunAjaran:ta, semester:smt, roster:roster });
+  this.disabled=false;
+  if(!r.ok) return e.textContent=pesan(r.reason);
+  toast('Mata kuliah dibuka: '+r.diproses+' mahasiswa diproses'+(r.dilewati?(', '+r.dilewati+' baris dilewati'):''));
+  $('bk-mk').value=''; $('bk-ta').value=''; $('bk-smt').value=''; $('bk-sheet').value='';
+  $('bk-files').innerHTML=''; bkFileCount=0; bkTambahBaris();
+  await muatDaftarMKAdmin(); await muatSesiUntukMK();
 };
 
 tampil('s-pilih');
