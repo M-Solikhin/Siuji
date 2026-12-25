@@ -347,18 +347,41 @@ function siapkanOcr() {
   }
   return mesinOcr;
 }
-function poinDariTeks(teks) {
-  var m = /(?:p[o0][i1l]n|mark)\s*(\d[\d.,]*)\s*(?:dari|out\s*of)\s*(\d[\d.,]*)/i.exec(teks);
-  if (!m) {
-    // Soal yang tidak dijawab bisa tampil tanpa poin yang didapat, misalnya "Poin dari 1,00". Artinya poin yang didapat 0.
-    var kosong = /(?:^|[^a-z0-9.,])[a-z]{3,}\s+(?:dari|out\s+of)\s+(\d{1,3}[.,]\d{2})(?!\d)/i.exec(teks);
-    return kosong && angka(kosong[1]) > 0 ? { didapat: 0, maks: angka(kosong[1]) } : null;
+// Status soal di LMS tertulis pada baris sendiri tepat di atas baris poin, dalam bahasa Indonesia atau Inggris.
+var STATUS_SOAL = [
+  ['Belum dijawab', /^(?:(?:belum|tidak) (?:di|ter)?jawab|not (?:yet )?answered)$/, function (d) { return d === 0; }],
+  ['Separuh benar', /^(?:(?:separuh|sebagian|setengah) benar|benar sebagian|partially correct)$/, function (d, m) { return d > 0 && d < m; }],
+  ['Salah', /^(?:salah|tidak benar|incorrect)$/, function (d) { return d === 0; }],
+  ['Benar', /^(?:benar|correct)$/, function (d, m) { return d === m; }]
+];
+function statusDariTeks(sebelumPoin) {
+  var baris = sebelumPoin.split('\n').filter(function (b) { return /[a-z]/i.test(b); }).slice(-4).reverse();
+  for (var i = 0; i < baris.length; i++) {
+    var huruf = function (b) { return b.toLowerCase().replace(/[^a-z]+/g, ' ').trim(); }, calon = [huruf(baris[i])];
+    if (!i) calon.push(huruf(/[a-z][a-z ]*/i.exec(baris[i])[0]));      // di layar lebar, isi soal bisa terbaca di baris yang sama: "Salah (59)-04.4.01"
+    for (var j = 0; j < STATUS_SOAL.length; j++) if (calon.some(function (c) { return STATUS_SOAL[j][1].test(c); })) return STATUS_SOAL[j];
   }
-  var n = [m[1], m[2]].map(function (t) {
-    t = t.replace(/[.,]+$/, '');
-    return /^\d{3,4}$/.test(t) ? Number(t) / 100 : angka(t);      // LMS selalu menulis dua desimal, jadi "100" adalah "1,00" yang komanya tidak terbaca
-  });
-  return n[0] <= n[1] && n[1] > 0 ? { didapat: n[0], maks: n[1] } : null;
+  return null;
+}
+function poinDariTeks(teks) {
+  var m = /(?:p[o0][i1l]n|mark)\s*(\d[\d.,]*)\s*(?:dari|out\s*of)\s*(\d[\d.,]*)/i.exec(teks) ||
+    /(?:^|[^\d.,])(\d{1,3}[.,]\d{2})\s*(?:dari|out\s*of)\s*(\d{1,3}[.,]\d{2})(?!\d)/i.exec(teks);      // istilah lain, misalnya "Nilai 0,25 dari 1,00"
+  var n, status;
+  if (m) {
+    n = [m[1], m[2]].map(function (t) {
+      t = t.replace(/[.,]+$/, '');
+      return /^\d{3,4}$/.test(t) ? Number(t) / 100 : angka(t);      // LMS selalu menulis dua desimal, jadi "100" adalah "1,00" yang komanya tidak terbaca
+    });
+  } else {
+    // Soal yang tidak dijawab tampil tanpa poin yang didapat, misalnya "Nilai maksimal 1,00" atau "Marked out of 1.00". Artinya poin yang didapat 0.
+    m = /(?:nilai|poin|skor|mark)\s+(?:maksimal|maksimum|maximum)\s*:?\s*(\d{1,3}[.,]\d{2})(?!\d)/i.exec(teks) ||
+      /(?:^|[^a-z0-9.,])[a-z]{3,}\s+(?:dari|out\s+of)\s+(\d{1,3}[.,]\d{2})(?!\d)/i.exec(teks);
+    if (!m) return null;
+    n = [0, angka(m[1])];
+  }
+  if (!(n[0] <= n[1] && n[1] > 0)) return null;
+  status = statusDariTeks(teks.slice(0, teks.lastIndexOf('\n', m.index) + 1));
+  return { didapat: n[0], maks: n[1], status: status ? status[0] : '', bentrok: !!status && !status[2](n[0], n[1]) };
 }
 // Gambar kecil atau buram dicoba sekali lagi dalam ukuran lebih besar.
 async function perbesarGambar(src) {
@@ -368,26 +391,27 @@ async function perbesarGambar(src) {
   var x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(g, 0, 0, c.width, c.height);
   return c;
 }
-// Menghasilkan { didapat, maks }, null bila tulisan poin tidak ditemukan, atau false bila perangkat tidak bisa menjalankan pembaca.
+// Menghasilkan { didapat, maks, status, bentrok }, dengan bentrok berarti poin tidak cocok dengan status soal; null bila tulisan poin tidak ditemukan, atau false bila perangkat tidak bisa menjalankan pembaca.
 function bacaPoin(gambar) {
   var batas = new Promise(function (ok) { setTimeout(ok, 60000, false); });      // koneksi lambat tidak boleh menahan pengiriman
-  var baca = siapkanOcr().then(function (m) { 
+  var baca = siapkanOcr().then(function (m) {
     var baca = function (g) { return m.recognize(g).then(function (r) { return poinDariTeks(r.data.text); }); };
-    return baca(gambar).then(function (p) { return p || perbesarGambar(gambar).then(baca); });
+    return baca(gambar).then(function (p) { return p && !p.bentrok ? p : perbesarGambar(gambar).then(baca).then(function (q) { return q || p; }); });
   }).catch(function () { return false; });
   return Promise.race([baca, batas]);
 }
 function cocokBaca(s, b) { return angka(s.didapat) === b.didapat && angka(s.seharusnya) === b.maks; }
-function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks); }
+function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks) + (b.status ? ', status "' + b.status + '"' : ''); }
 // Gambar baru yang poinnya tidak terbaca harus diganti sebelum pengajuan bisa dikirim.
 function perluUlang(s) { return !!s.gambar && !s.membaca && s.terbaca === null; }
 // Soal yang poinnya sudah penuh (misalnya 1 dari 1) tidak punya selisih, jadi tidak perlu disanggah.
-function sudahPenuh(s) { return !s.membaca && !perluUlang(s) && angka(s.seharusnya) > 0 && angka(s.didapat) === angka(s.seharusnya); }
+function sudahPenuh(s) { return !s.membaca && !perluUlang(s) && !(s.terbaca && s.terbaca.bentrok) && angka(s.seharusnya) > 0 && angka(s.didapat) === angka(s.seharusnya); }
 function infoBaca(s) {
   if (s.membaca) return 'Membaca poin dari gambar…';
   if (s.terbaca === undefined) return '';
-  if (perluUlang(s)) return 'Poin tidak terbaca di gambar ini. Klik "Ganti gambar" dan upload ulang screenshot yang menampilkan nomor soal, tulisan "Poin … dari …", isi soal, dan jawaban Anda dengan jelas dan tidak terpotong.';
+  if (perluUlang(s)) return 'Poin tidak terbaca di gambar ini. Klik "Ganti gambar" dan upload ulang screenshot yang menampilkan nomor soal, status soal, tulisan poinnya (misalnya "Poin 0,25 dari 1,00"), isi soal, dan jawaban Anda dengan jelas dan tidak terpotong.';
   if (!s.terbaca) return 'Gambar ini tidak bisa dibaca otomatis di perangkat Anda. Isi poin sendiri, lalu dosen akan memeriksa gambarnya.';
+  if (s.terbaca.bentrok) return 'Poin yang terbaca (' + teksBaca(s.terbaca) + ') tidak cocok dengan status soalnya. Periksa poinnya. Dosen akan memeriksa gambar ini.';
   return cocokBaca(s, s.terbaca) ? 'Terisi dari gambar: ' + teksBaca(s.terbaca) + '. Periksa kembali sebelum mengirim.' : 'Berbeda dari yang terbaca di gambar (' + teksBaca(s.terbaca) + '). Dosen akan memeriksa gambar ini.';
 }
 
@@ -403,7 +427,7 @@ function layarForm(kabar) {
   if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + teksPoin(a.poin) + '</b>.' : '') + '</p></div>';
   if (k.buka) {
     h += '<div class="card"><div><label for="jml">Berapa soal bonus yang ingin Anda sanggah di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Soal bonus yang sudah mendapat poin penuh tidak perlu dimasukkan. Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div>' +
-      '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, tulisan "Poin … dari …", isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar. Kalau poin tidak terbaca, Anda harus mengupload ulang gambar yang lebih jelas.</div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
+      '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, status soal (misalnya "Salah" atau "Belum dijawab"), tulisan poinnya, isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar. Kalau poin tidak terbaca, Anda harus mengupload ulang gambar yang lebih jelas.</div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
       '<div class="kotak merah" id="err" role="alert"></div><div class="kotak hijau" role="status">' + esc(kabar) + '</div>' +
       '<div class="card" style="background:var(--muda);border-color:var(--biru)"><div class="row sp"><div><span class="ket">Total selisih poin bonus</span><div id="total" style="font-size:26px;font-weight:700;color:var(--biru)"></div></div><button class="utama" id="go">' + (a ? 'Perbarui pengajuan' : 'Kirim pengajuan') + '</button></div></div>' +
       '<p class="ket" style="text-align:center">Anda bisa memperbarui pengajuan selama masa sanggah kalau menemukan soal bonus lain.</p>';
@@ -530,7 +554,7 @@ async function kirimPengajuan() {
   var kunci = kunciDraf(), kat = M.kategori, baru = !k.ajuan[kat];
   isi.inert = true;      // isian tidak boleh berubah selama pengiriman
   var r = await kirim(this, { type: 'submit', token: M.token, mk: k.mk, periode: k.periode, kategori: kat, soal: l.map(function (s) {
-    return { id: s.id, didapat: angka(s.didapat), seharusnya: angka(s.seharusnya), jenis: s.jenis, komentar: s.komentar, gambar: s.gambar, terbaca: s.gambar ? s.terbaca : undefined };
+    return { id: s.id, didapat: angka(s.didapat), seharusnya: angka(s.seharusnya), jenis: s.jenis, komentar: s.komentar, gambar: s.gambar, terbaca: !s.gambar ? undefined : s.terbaca && !s.terbaca.bentrok ? { didapat: s.terbaca.didapat, maks: s.terbaca.maks } : false };
   }) });
   isi.inert = false;
   if (!r.ok) {
@@ -706,8 +730,8 @@ async function muatGambar(a) {
     x.baca = x.baca || bacaPoin(x.data);
     x.baca.then(function (t) {
       var beda = t && !cocokBaca(s, t);
-      info.className = beda ? 'kotak merah' : 'ket';
-      info.textContent = !t ? 'Poin di gambar tidak terbaca otomatis. Periksa sendiri.' : beda ? 'Poin diedit mahasiswa. Di gambar terbaca ' + teksBaca(t) + '.' : 'Sesuai gambar: ' + teksBaca(t) + '.';
+      info.className = beda || t && t.bentrok ? 'kotak merah' : 'ket';
+      info.textContent = !t ? 'Poin di gambar tidak terbaca otomatis. Periksa sendiri.' : t.bentrok ? 'Poin di gambar (' + teksBaca(t) + ') tidak cocok dengan status soalnya. Periksa gambar ini.' : beda ? 'Poin diedit mahasiswa. Di gambar terbaca ' + teksBaca(t) + '.' : 'Sesuai gambar: ' + teksBaca(t) + '.';
     });
   });
 }
