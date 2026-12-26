@@ -77,6 +77,9 @@ th.srt:hover{color:var(--teks)}
       <label for="l-nama">Nama lengkap (sesuai data dosen)</label><input id="l-nama" autocomplete="off">
       <label for="l-wa">No. WhatsApp</label><input id="l-wa" inputmode="numeric" placeholder="08xxxxxxxxxx" autocomplete="off">
       <p class="ket">Dipakai dosen untuk konfirmasi via WA bila perlu. Ingat PIN Anda; bila lupa, hubungi dosen via WA dengan menyebut NIM untuk reset.</p>
+      <label for="l-kode">Kode verifikasi (dikirim ke email di atas)</label>
+      <div class="row"><input id="l-kode" inputmode="numeric" maxlength="6" autocomplete="off" style="flex:1"><button type="button" class="kecil" id="l-kirimkode">Kirim kode</button></div>
+      <p class="ket">Isi NIM, email, dan nama di atas dengan benar dahulu, baru klik "Kirim kode". Kode berlaku 10 menit.</p>
     </div>
     <p class="err" id="l-err"></p>
     <div class="row"><button class="utama" id="l-go">Masuk</button><button id="l-back">Kembali</button></div>
@@ -197,7 +200,10 @@ var PESAN = {
   identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.',
   nama_tidak_cocok:'Nama tidak sesuai data yang terdaftar.', hp_format:'No. WhatsApp harus diawali 08 dan hanya berisi angka.',
   mk_tidak_ditemukan:'Mata kuliah belum pernah dibuka.', tahun_ajaran_wajib:'Isi Tahun Ajaran.', semester_tidak_valid:'Pilih semester.',
-  roster_kosong:'Belum ada file roster yang diproses.', roster_terlalu_banyak_file:'Maksimal 8 file sekaligus.', parameter_tidak_valid:'Offering/tugas tidak valid untuk mata kuliah ini.'
+  roster_kosong:'Belum ada file roster yang diproses.', roster_terlalu_banyak_file:'Maksimal 8 file sekaligus.', parameter_tidak_valid:'Offering/tugas tidak valid untuk mata kuliah ini.',
+  kode_wajib:'Isi kode verifikasi yang dikirim ke email Anda.', kode_salah:'Kode verifikasi salah.', kode_hangus:'Kode kedaluwarsa atau sudah salah terlalu banyak. Klik "Kirim kode" lagi.',
+  kode_jeda:'Tunggu sebentar sebelum minta kode lagi.', kode_terlalu_sering:'Terlalu sering minta kode. Coba lagi nanti atau hubungi dosen.', kuota_email:'Server sedang tidak bisa mengirim email. Hubungi dosen.',
+  email_gagal:'Gagal mengirim email. Coba lagi.', email_sudah_dipakai:'Email ini sudah dipakai mahasiswa lain. Pastikan email Anda sendiri.', sudah_terdaftar:'NIM ini sudah pernah membuat PIN. Gunakan menu login biasa (jangan centang "login pertama").'
 };
 
 var S = { token:null, nim:null, admin:null, tugas:null, detail:null, tsv:'', mkDipilih:null, laporanBaris:[], sortKey:null, sortArah:1 };
@@ -262,6 +268,31 @@ $('l-nim').oninput=function(){ this.value=this.value.replace(/\D/g,'').slice(0,1
 $('l-nama').oninput=function(){ var v=this.value.replace(/[^A-Za-z\s.'-]/g,''); this.value=titleCase(v); };
 $('l-wa').oninput=function(){ var v=this.value.replace(/\D/g,''); if(v && v[0]!=='0') v='0'+v; this.value=v; };
 
+var kodeTimer=null;
+function mulaiCooldownKode(btn, detik){
+  var sisa=detik; btn.disabled=true; btn.textContent='Kirim lagi ('+sisa+'s)';
+  clearInterval(kodeTimer);
+  kodeTimer=setInterval(function(){
+    sisa--;
+    if(sisa<=0){ clearInterval(kodeTimer); btn.disabled=false; btn.textContent='Kirim kode'; }
+    else btn.textContent='Kirim lagi ('+sisa+'s)';
+  },1000);
+}
+$('l-kirimkode').onclick=async function(){
+  var mk=$('l-mk').value, offering=$('l-offering').value, nim=$('l-nim').value.trim(), nama=$('l-nama').value.trim(), email=$('l-email').value.trim();
+  $('l-err').textContent='';
+  if(!mk) return $('l-err').textContent=PESAN.mk_wajib;
+  if(!offering) return $('l-err').textContent=PESAN.offering_wajib;
+  if(!/^\d{12}$/.test(nim)) return $('l-err').textContent=PESAN.nim_format;
+  if(!nama) return $('l-err').textContent='Isi nama lengkap Anda dahulu.';
+  if(!email) return $('l-err').textContent='Isi email students Anda dahulu.';
+  this.disabled=true;
+  var r=await api({type:'kirim_kode',mk:mk,offering:offering,nim:nim,nama:nama,email:email});
+  if(!r.ok){ $('l-err').textContent=pesan(r.reason); this.disabled=false; return; }
+  toast('Kode terkirim ke email Anda. Cek kotak masuk (dan folder spam).');
+  mulaiCooldownKode(this, 60);
+};
+
 $('l-go').onclick=async function(){
   var mk=$('l-mk').value, offering=$('l-offering').value;
   var nim=$('l-nim').value.trim(), email=$('l-email').value.trim(), pin=$('l-pin').value, baru=$('l-baru').checked;
@@ -276,13 +307,15 @@ $('l-go').onclick=async function(){
     b.pin2=$('l-pin2').value;
     b.nama=$('l-nama').value.trim();
     b.hp=$('l-wa').value.trim();
+    b.kode=$('l-kode').value.trim();
     if(!b.nama) return $('l-err').textContent='Isi nama lengkap Anda.';
     if(b.pin2!==pin) return $('l-err').textContent=PESAN.pin_baru_tidak_cocok;
     if(!/^08\d{8,13}$/.test(b.hp)) return $('l-err').textContent=PESAN.hp_format;
+    if(!b.kode) return $('l-err').textContent=PESAN.kode_wajib;
   }
   this.disabled=true; var r=await api(b); this.disabled=false;
   if(!r.ok) return $('l-err').textContent=pesan(r.reason);
-  S.token=r.token; S.nim=r.nim; $('l-pin').value=''; $('l-pin2').value='';
+  S.token=r.token; S.nim=r.nim; $('l-pin').value=''; $('l-pin2').value=''; $('l-kode').value='';
   await muatHome();
 };
 
