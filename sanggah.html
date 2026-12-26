@@ -532,7 +532,10 @@ function layarForm(kabar) {
   var a = k.ajuan[M.kategori], label = d.kelas.map(function (x) { return x.mk + ', offering ' + x.offering + (d.kelas.some(function (y) { return y !== x && y.mk === x.mk; }) ? ' (' + x.periode + ')' : ''); });
   var h = '<div class="card"><div><span class="lbl">Mata kuliah dan offering</span>' +
     (d.kelas.length > 1 ? '<select id="kelas" aria-label="Mata kuliah dan offering">' + opsi(label, label[M.kelas]) + '</select>' : '<b style="font-size:16px">' + esc(label[0]) + '</b>') + '</div>' +
-    (k.buka ? '<p class="ket">Masa sanggah berlangsung sampai ' + esc(k.batas) + '.</p>' : '<div class="kotak kuning">Masa sanggah sedang ditutup. Pengajuan yang sudah terkirim tetap bisa dilihat.</div>') +
+    (k.buka ? (k.diperpanjang
+      ? '<div class="kotak hijau">Masa sanggah sudah <b>diperpanjang</b>, sekarang berlangsung sampai ' + esc(k.batas) + '.</div>'
+      : '<p class="ket">Masa sanggah berlangsung sampai ' + esc(k.batas) + '.</p>')
+      : '<div class="kotak kuning">Masa sanggah sedang ditutup. Pengajuan yang sudah terkirim tetap bisa dilihat.</div>') +
     '<div><span class="lbl">Kategori ujian</span><div class="row">' + ['UTS', 'UAS'].map(function (x) { return '<button data-kat="' + x + '" class="' + (x === M.kategori ? 'aktif' : '') + '" style="min-width:96px">' + x + '</button>'; }).join('') + '</div></div></div>';
   if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + teksPoin(a.poin) + '</b>.' : '') + '</p></div>';
   if (k.buka) {
