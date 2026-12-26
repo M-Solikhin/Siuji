@@ -383,7 +383,7 @@ function draf() {
   // Status kunci/respons bisa berubah di server (dosen memutuskan, mahasiswa menanggapi di tab lain) selama draf lokal masih dipakai: selalu segarkan dari data terbaru, isian yang sedang diedit tetap dipertahankan.
   if (a) M.draf[k].forEach(function (l) {
     var s = a.soal.find(function (x) { return x.id === l.id; });
-    if (s) { l.terkunci = s.terkunci; l.respons = s.respons; l.komentarRevisi = s.komentarRevisi; l.jumlahRevisi = s.jumlahRevisi; }
+    if (s) { l.terkunci = s.terkunci; l.respons = s.respons; l.komentarRevisi = s.komentarRevisi; l.jumlahRevisi = s.jumlahRevisi; if (s.terkunci) { l.setuju = s.setuju; l.poin = s.poin; l.catatan = s.catatan; } }
   });
   return M.draf[k];
 }
@@ -582,9 +582,11 @@ function gambarSoal(bisa) {
   });
   hitung();
 }
+// Soal yang sudah diputuskan dosen memakai poin keputusan (0 kalau ditolak, poin disetujui kalau disetujui), bukan selisih mentah yang diajukan mahasiswa.
+function selisihTampil(s) { return s.terkunci ? (s.setuju ? bulat2(s.poin) : 0) : selisih(s); }
 function hitung() {
   var l = draf(), t = 0;
-  $('daftar-soal').querySelectorAll('[data-selisih]').forEach(function (e, i) { var n = selisih(l[i]); t += n; e.textContent = '+' + teksPoin(n); });
+  $('daftar-soal').querySelectorAll('[data-selisih]').forEach(function (e, i) { var n = selisihTampil(l[i]); t += n; e.textContent = '+' + teksPoin(n); });
   $('daftar-soal').querySelectorAll('[data-baca]').forEach(function (e, i) { e.textContent = infoBaca(l[i]); e.className = kelasBaca(l[i]); });
   $('daftar-soal').querySelectorAll('[data-penuh]').forEach(function (e) { e.hidden = !sudahPenuh(l[Number(e.closest('[data-i]').dataset.i)]); });
   if ($('total')) $('total').textContent = '+' + teksPoin(bulat2(t));
