@@ -29,6 +29,12 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;min-he
 button:hover,.btn:hover{background:var(--bg)}
 button.utama{background:var(--biru);color:#fff;border-color:var(--biru)}
 button.utama:hover{background:#0a3480}
+button.btn-hijau,button.btn-kuning{border-bottom-width:4px;font-weight:600;transition:transform .05s,box-shadow .05s}
+button.btn-hijau{background:#1e8f52;color:#fff;border-color:#0d4027}
+button.btn-hijau:hover{background:#23a05e}
+button.btn-kuning{background:#f2a712;color:#3a2600;border-color:#8a5c14}
+button.btn-kuning:hover{background:#ffb524}
+button.btn-hijau:active,button.btn-kuning:active{border-bottom-width:1px;transform:translateY(3px)}
 button.aktif{border-color:var(--biru);background:var(--muda);color:var(--biru);font-weight:600}
 button:disabled{opacity:.55;cursor:wait}
 button.tautan{border:0;background:none;padding:0;min-height:0;color:var(--biru);text-decoration:underline;text-align:left}
@@ -534,8 +540,8 @@ function gambarSoal(bisa) {
     if (s.terkunci && s.respons === 'Revisi') respons = '<div class="kotak kuning">Permohonan revisi ke-' + s.jumlahRevisi + ' terkirim: ' + esc(s.komentarRevisi) + '. Menunggu peninjauan dosen.</div>';
     else if (s.terkunci && s.respons === 'Terima') respons = '<div class="kotak hijau">Anda sudah menerima keputusan ini.' + (s.jumlahRevisi ? ' (Sempat mengajukan revisi ' + s.jumlahRevisi + ' kali sebelum menerima.)' : '') + '</div>';
     else if (s.terkunci) respons = '<div class="kotak kuning">Soal ini sudah diputuskan dosen. Periksa gambar, poin, dan catatan dosen di atas dengan teliti. Kalau menurut Anda ada yang keliru, ajukan permohonan revisi dan jelaskan alasannya. Keputusan yang sudah Anda terima tidak bisa diajukan revisi lagi, jadi pastikan sudah yakin sebelum menekan tombol itu.</div>' +
-      '<div class="row" style="gap:8px"><button data-revisi style="flex:1">Ajukan Permohonan Revisi</button><button data-terima style="flex:1">Terima Keputusan</button></div>' +
-      '<div data-form-revisi hidden><label for="rk' + i + '">Alasan permohonan revisi (wajib diisi)</label><textarea id="rk' + i + '" rows="2" maxlength="500"></textarea><button data-kirim-revisi class="utama" style="margin-top:8px">Kirim permohonan revisi</button></div>';
+      '<div class="row" style="gap:8px"><button data-revisi class="btn-kuning" style="flex:1">Ajukan Permohonan Revisi</button><button data-terima class="btn-hijau" style="flex:1">Terima Keputusan</button></div>' +
+      '<div data-form-revisi hidden><label for="rk' + i + '">Alasan permohonan revisi (wajib diisi)</label><textarea id="rk' + i + '" rows="2" maxlength="500"></textarea><div class="row" style="gap:8px;margin-top:8px"><button data-kirim-revisi class="btn-kuning" style="flex:1">Kirim permohonan revisi</button><button data-batal-revisi style="flex:1">Batal</button></div></div>';
     return '<div class="card soal" style="flex-direction:row" data-i="' + i + '"><div>' + slotGambar(s, i, bebas) + '</div><div>' + putusan + respons +
       '<div class="dua"><div><label for="d' + i + '">Poin yang didapat</label><input id="d' + i + '" data-k="didapat" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.didapat)) + '"' + kunci + '></div>' +
       '<div><label for="s' + i + '">Poin seharusnya (bonus)</label><input id="s' + i + '" data-k="seharusnya" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.seharusnya)) + '"' + kunci + '></div></div>' +
@@ -550,7 +556,10 @@ function gambarSoal(bisa) {
     var hapus = kartu.querySelector('[data-hapus]');
     if (hapus) hapus.onclick = function () { l.splice(i, 1); $('jml').value = l.length; galat('err'); gambarSoal(true); };
     var btnRevisi = kartu.querySelector('[data-revisi]'), btnTerima = kartu.querySelector('[data-terima]'), formRevisi = kartu.querySelector('[data-form-revisi]');
-    if (btnRevisi) btnRevisi.onclick = function () { formRevisi.hidden = false; btnRevisi.hidden = true; btnTerima.hidden = true; $('rk' + i).focus(); };
+    // "Terima Keputusan" tetap tampil walau form revisi dibuka, supaya mahasiswa yang berubah pikiran masih bisa langsung menerima tanpa perlu membatalkan dulu.
+    if (btnRevisi) btnRevisi.onclick = function () { formRevisi.hidden = false; btnRevisi.hidden = true; $('rk' + i).focus(); };
+    var btnBatalRevisi = kartu.querySelector('[data-batal-revisi]');
+    if (btnBatalRevisi) btnBatalRevisi.onclick = function () { formRevisi.hidden = true; btnRevisi.hidden = false; $('rk' + i).value = ''; };
     if (btnTerima) btnTerima.onclick = async function () {
       if (!confirm('Yakin menerima keputusan untuk soal ini? Setelah diterima, Anda tidak bisa lagi mengajukan permohonan revisi untuk soal ini.')) return;
       galat('err');
