@@ -173,7 +173,7 @@ th.srt:hover{color:var(--teks)}
     </div>
     <div class="tbl" style="margin-top:10px"><table><thead><tr>
       <th class="srt" data-k="kelompok">Kel</th><th class="srt" data-k="nim">NIM</th><th class="srt" data-k="nama">Nama</th>
-      <th>Penilai</th><th class="srt" data-k="rata">Rata-rata</th><th class="srt" data-k="lengkap">Status</th>
+      <th>Penilai</th><th class="srt" data-k="rata">Rata-rata</th><th class="srt" data-k="lengkap">Status</th><th>Riwayat</th>
     </tr></thead><tbody id="r-body"></tbody></table></div>
     <h2 style="margin-top:16px">Komentar (hanya terlihat oleh dosen)</h2><div class="tbl"><table><thead><tr><th>Dari</th><th>Kepada</th><th>Nilai</th><th>Alasan</th></tr></thead><tbody id="r-kom"></tbody></table></div>
   </div>
@@ -193,6 +193,7 @@ th.srt:hover{color:var(--teks)}
 </main>
 
 <div class="modal" id="m"><div class="card"><h2 id="m-judul"></h2><p id="m-isi" style="margin:0 0 14px"></p><div class="row" style="justify-content:flex-end"><button id="m-no">Periksa lagi</button><button class="utama" id="m-yes">Ya, simpan</button></div></div></div>
+<div class="modal" id="mh"><div class="card" style="max-width:540px"><h2>Riwayat perubahan nilai</h2><p class="ket" id="mh-ket" style="margin-bottom:8px"></p><div class="tbl" id="mh-isi"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button id="mh-tutup">Tutup</button></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -576,9 +577,27 @@ function gambarLaporan(){
   }
   $('r-body').innerHTML=baris.map(function(b){
     var p=b.penilai.map(function(x){return esc(x.nama)+': <b>'+esc(x.nilai)+'</b>';}).join('<br>')||'—';
-    return '<tr><td>'+b.kelompok+'</td><td>'+esc(b.nim)+'</td><td>'+esc(b.nama)+'</td><td>'+p+'</td><td>'+(b.rata===null?'—':esc(b.rata))+'</td><td><span class="bd '+(b.lengkap?'ok':'wr')+'">'+(b.lengkap?'Lengkap':'Belum lengkap')+'</span></td></tr>';
-  }).join('') || '<tr><td colspan="6">Tidak ada data yang cocok dengan filter.</td></tr>';
+    return '<tr><td>'+b.kelompok+'</td><td>'+esc(b.nim)+'</td><td>'+esc(b.nama)+'</td><td>'+p+'</td><td>'+(b.rata===null?'—':esc(b.rata))+'</td><td><span class="bd '+(b.lengkap?'ok':'wr')+'">'+(b.lengkap?'Lengkap':'Belum lengkap')+'</span></td>'
+      +'<td><button class="kecil riwayat-btn" data-nim="'+esc(b.nim)+'" data-nama="'+esc(b.nama)+'">Riwayat</button></td></tr>';
+  }).join('') || '<tr><td colspan="7">Tidak ada data yang cocok dengan filter.</td></tr>';
 }
+$('r-body').addEventListener('click', function(e){
+  var btn=e.target.closest('.riwayat-btn'); if(!btn) return;
+  bukaRiwayat(btn.dataset.nim, btn.dataset.nama);
+});
+async function bukaRiwayat(nim, nama){
+  var mk=$('x-mk').value, off=$('r-off').value, tugas=$('r-tugas').value;
+  var r=await api({type:'admin_riwayat', token:S.admin, mk:mk, offering:off, tugas:tugas, nim_dinilai:nim});
+  if(!r.ok) return toast(pesan(r.reason));
+  $('mh-ket').textContent='Riwayat perubahan nilai yang diterima '+nama+' (NIM '+nim+') untuk tugas ini. Submit pertama tidak tercatat di sini, hanya perubahan lewat "Perbarui nilai".';
+  $('mh-isi').innerHTML = r.riwayat.length
+    ? '<table><thead><tr><th>Penilai</th><th>Nilai lama</th><th>Nilai baru</th><th>Waktu</th></tr></thead><tbody>'
+      + r.riwayat.map(function(x){ return '<tr><td>'+esc(x.penilai)+'</td><td>'+esc(x.nilaiLama)+'</td><td>'+esc(x.nilaiBaru)+'</td><td>'+esc(x.waktu)+'</td></tr>'; }).join('')
+      + '</tbody></table>'
+    : '<p class="ket">Belum pernah ada perubahan nilai untuk mahasiswa ini pada tugas ini.</p>';
+  $('mh').classList.add('on');
+}
+$('mh-tutup').onclick=function(){ $('mh').classList.remove('on'); };
 ['f-kel','f-nim','f-nama'].forEach(function(id){ $(id).oninput=function(){ if(S.laporanBaris.length) gambarLaporan(); }; });
 $('f-status').onchange=function(){ if(S.laporanBaris.length) gambarLaporan(); };
 document.querySelectorAll('th.srt').forEach(function(th){
