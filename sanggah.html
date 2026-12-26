@@ -798,17 +798,21 @@ function gambarDetail() {
   var bisaPoin = a.soal[0].poin !== undefined;      // Apps Script versi lama belum mengenal poin disetujui
   var kep = D.keputusan[a.id] || a.soal.map(function (s) { return { id: s.id, setuju: s.setuju, catatan: s.catatan, poin: !bisaPoin ? teksPoin(s.selisih) : s.setuju ? teksPoin(s.poin) : null }; });
   var catat = function () { D.keputusan[a.id] = kep; ringkas(); };
+  // Soal yang sudah diterima mahasiswa terkunci dari pengeditan tak sengaja; tombol "Perbaiki" membukanya lagi untuk soal itu saja.
+  // Dibuka ulang setiap kali kartu ini ditampilkan, supaya default-nya selalu terkunci.
+  var dibuka = {};
   var wa = /^08\d+$/.test(a.hp) ? ' · <a href="https://wa.me/62' + a.hp.slice(1) + '" target="_blank" rel="noopener">WA ' + esc(a.hp) + '</a>' : '';
   w.innerHTML = '<div class="card"><div class="row sp"><div><h2>' + esc(a.nama) + ' · ' + esc(a.nim) + ' · ' + esc(a.kategori) + ' · ' + a.soal.length + ' soal bonus</h2><p class="ket">' + esc(a.label) + ' offering ' + esc(a.off) + ' · dikirim ' + esc(a.dikirim) + (a.diperbarui !== a.dikirim ? ' · diperbarui ' + esc(a.diperbarui) : '') + wa + '</p></div><button id="semua">Setuju semua</button></div>' +
     (bisaPoin ? '' : '<div class="kotak kuning">Kolom "Poin disetujui" muncul setelah Apps Script versi terbaru dipasang. Untuk sementara, soal yang dicentang mendapat selisih yang diajukan mahasiswa.</div>') +
     '<div class="periksa">' + a.soal.map(function (s, i) {
+      var kunci = s.respons === 'Terima', nonaktif = kunci ? ' disabled' : '';
       return '<div data-i="' + i + '"><button class="gbr" aria-label="Perbesar screenshot soal bonus ' + (i + 1) + '">Memuat gambar…</button><div>' +
         '<div class="row sp"><span>Didapat</span><b>' + teksPoin(s.didapat) + '</b></div><div class="row sp"><span>Seharusnya</span><b>' + teksPoin(s.seharusnya) + '</b></div><div class="row sp" style="color:var(--ok)"><span>Selisih</span><b>+' + teksPoin(s.selisih) + '</b></div><p data-baca role="status"></p>' +
         '<p style="overflow-wrap:anywhere"><b>' + esc(s.jenis) + '.</b> ' + esc(s.komentar) + '</p>' +
-        (s.terkunci && s.respons === 'Revisi' ? '<div class="kotak merah">Permohonan revisi ke-' + s.jumlahRevisi + ' dari mahasiswa: ' + esc(s.komentarRevisi) + '</div>' : s.terkunci && s.respons === 'Terima' ? '<div class="kotak hijau">Mahasiswa sudah menerima keputusan ini' + (s.jumlahRevisi ? ' (sempat ' + s.jumlahRevisi + ' kali minta revisi)' : '') + '.</div>' : s.terkunci ? '<p class="ket">Menunggu respons mahasiswa (belum terima/minta revisi).</p>' : '') +
-        (bisaPoin ? '<label for="p' + i + '">Poin disetujui</label><input id="p' + i + '" data-poin inputmode="decimal" maxlength="6" autocomplete="off" placeholder="Membaca gambar…" value="' + esc(kep[i].poin === null ? '' : kep[i].poin) + '"><p class="ket" data-asal role="status"></p>' : '') +
-        '<label class="row" style="min-height:44px;margin:0;color:var(--teks);font-size:14px"><input type="checkbox"' + (kep[i].setuju ? ' checked' : '') + '> Setujui soal ini</label>' +
-        '<label for="c' + i + '">Catatan dosen untuk soal ini</label><textarea id="c' + i + '" rows="2" maxlength="500">' + esc(kep[i].catatan) + '</textarea></div></div>';
+        (s.terkunci && s.respons === 'Revisi' ? '<div class="kotak merah">Permohonan revisi ke-' + s.jumlahRevisi + ' dari mahasiswa: ' + esc(s.komentarRevisi) + '</div>' : s.terkunci && s.respons === 'Terima' ? '<div class="kotak hijau">Mahasiswa sudah menerima keputusan ini' + (s.jumlahRevisi ? ' (sempat ' + s.jumlahRevisi + ' kali minta revisi)' : '') + '. <button data-perbaiki class="tautan">Perbaiki</button></div><p class="ket" data-perbaiki-ket hidden>Isian dibuka untuk diperbaiki. Kalau disimpan dengan isi berbeda, mahasiswa otomatis diminta menanggapi lagi.</p>' : s.terkunci ? '<p class="ket">Menunggu respons mahasiswa (belum terima/minta revisi).</p>' : '') +
+        (bisaPoin ? '<label for="p' + i + '">Poin disetujui</label><input id="p' + i + '" data-poin inputmode="decimal" maxlength="6" autocomplete="off" placeholder="Membaca gambar…" value="' + esc(kep[i].poin === null ? '' : kep[i].poin) + '"' + nonaktif + '><p class="ket" data-asal role="status"></p>' : '') +
+        '<label class="row" style="min-height:44px;margin:0;color:var(--teks);font-size:14px"><input type="checkbox"' + (kep[i].setuju ? ' checked' : '') + nonaktif + '> Setujui soal ini</label>' +
+        '<label for="c' + i + '">Catatan dosen untuk soal ini</label><textarea id="c' + i + '" rows="2" maxlength="500"' + nonaktif + '>' + esc(kep[i].catatan) + '</textarea></div></div>';
     }).join('') + '</div><div class="kotak merah" id="d-err" role="alert"></div><div class="row sp" style="border-top:1px solid var(--garis);padding-top:14px"><span id="d-total"></span><div class="row"><span class="ket" id="d-info" role="status"></span><button class="utama" id="d-simpan"></button></div></div></div>';
   function ringkas() {
     var setuju = 0, semua = 0;
@@ -824,9 +828,18 @@ function gambarDetail() {
     kartu.querySelector('[type=checkbox]').onchange = function () { kep[i].setuju = this.checked; catat(); };
     if (bisaPoin) kartu.querySelector('[data-poin]').oninput = function () { kep[i].poin = this.value; catat(); };
     kartu.querySelector('textarea').oninput = function () { kep[i].catatan = this.value; catat(); };
+    var btnPerbaiki = kartu.querySelector('[data-perbaiki]');
+    if (btnPerbaiki) btnPerbaiki.onclick = function () {
+      dibuka[i] = true;
+      kartu.querySelector('[type=checkbox]').disabled = false;
+      if (bisaPoin) kartu.querySelector('[data-poin]').disabled = false;
+      kartu.querySelector('textarea').disabled = false;
+      btnPerbaiki.hidden = true;
+      kartu.querySelector('[data-perbaiki-ket]').hidden = false;
+    };
   });
-  $('semua').onclick = function () { 
-    kep.forEach(function (k) { k.setuju = angka(k.poin) !== 0; });      // soal tanpa tambahan poin tidak ikut disetujui
+  $('semua').onclick = function () {
+    kep.forEach(function (k, i) { if (a.soal[i].respons === 'Terima' && !dibuka[i]) return; k.setuju = angka(k.poin) !== 0; });      // soal tanpa tambahan poin tidak ikut disetujui, soal yang sudah diterima mahasiswa dan belum "Perbaiki" tidak diubah
     w.querySelectorAll('[data-i] [type=checkbox]').forEach(function (c, i) { c.checked = kep[i].setuju; });
     catat();
   };
