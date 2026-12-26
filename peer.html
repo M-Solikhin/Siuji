@@ -149,6 +149,10 @@ th.srt:hover{color:var(--teks)}
     </div>
     <label for="bk-sheet">Nama sheet roster di file .xlsx</label><input id="bk-sheet" placeholder="Contoh: NA" autocomplete="off">
     <p class="ket">Sheet ini harus memuat kolom NIM, Nama, dan Kelompok (nama kolom tidak harus persis sama, cukup memuat kata tsb).</p>
+    <label>Jenis penilaian yang harus dilakukan mahasiswa</label>
+    <p class="ket">Centang jenis yang berlaku untuk MK ini. Jenis yang sudah pernah dicentang sebelumnya tetap aktif walau tidak dicentang ulang di sini.</p>
+    <div id="bk-jenis" class="row" style="flex-wrap:wrap"></div>
+    <div class="row" id="bk-lainnya-wrap" style="margin-top:6px"><input id="bk-lainnya-teks" placeholder="Nama jenis penilaian lainnya (contoh: Laporan praktikum)" style="flex:1"></div>
     <div id="bk-files"></div>
     <div class="row" style="margin-top:8px"><button id="bk-tambah">+ Tambah file offering</button></div>
     <p class="err" id="bk-err"></p>
@@ -211,6 +215,8 @@ var PESAN = {
   nama_tidak_cocok:'Nama tidak sesuai data yang terdaftar.', hp_format:'No. WhatsApp harus diawali 08 dan hanya berisi angka.',
   mk_tidak_ditemukan:'Mata kuliah belum pernah dibuka.', tahun_ajaran_wajib:'Isi Tahun Ajaran.', semester_tidak_valid:'Pilih semester.',
   roster_kosong:'Belum ada file roster yang diproses.', roster_terlalu_banyak_file:'Maksimal 8 file sekaligus.', parameter_tidak_valid:'Offering/tugas tidak valid untuk mata kuliah ini.',
+  jenis_penilaian_wajib:'Centang minimal satu jenis penilaian.', jenis_penilaian_tidak_valid:'Ada jenis penilaian yang tidak dikenali.',
+  lainnya_label_wajib:'Isi nama jenis penilaian "Lainnya".', lainnya_label_panjang:'Nama jenis penilaian "Lainnya" maksimal 60 karakter.',
   kode_wajib:'Isi kode verifikasi yang dikirim ke email Anda.', kode_salah:'Kode verifikasi salah.', kode_hangus:'Kode kedaluwarsa atau sudah salah terlalu banyak. Klik "Kirim kode" lagi.',
   kode_jeda:'Tunggu sebentar sebelum minta kode lagi.', kode_terlalu_sering:'Terlalu sering minta kode. Coba lagi nanti atau hubungi dosen.', kuota_email:'Server sedang tidak bisa mengirim email. Hubungi dosen.',
   email_gagal:'Gagal mengirim email. Coba lagi.', email_sudah_dipakai:'Email ini sudah dipakai mahasiswa lain. Pastikan email Anda sendiri.', sudah_terdaftar:'NIM ini sudah pernah membuat PIN. Gunakan menu login biasa (jangan centang "login pertama").',
@@ -460,7 +466,30 @@ $('x-out').onclick=function(){ S.admin=null; tampil('s-pilih'); };
 async function muatPanel(){
   await muatDaftarMKAdmin();
   await muatSesiUntukMK();
+  await muatJenisTugas();
   tampil('s-dosen');
+}
+
+var jenisTugasBaku=[];
+async function muatJenisTugas(){
+  if(jenisTugasBaku.length) return renderJenisTugas();
+  var r=await api({type:'daftar_jenis_tugas'});
+  if(!r.ok) return;
+  jenisTugasBaku=r.daftar;
+  renderJenisTugas();
+}
+function renderJenisTugas(){
+  var wrap=$('bk-jenis'); wrap.innerHTML='';
+  jenisTugasBaku.forEach(function(t){
+    var lbl=document.createElement('label'); lbl.style.cssText='width:auto;display:flex;align-items:center;gap:4px;font-weight:400';
+    lbl.innerHTML='<input type="checkbox" class="bk-jenis-chk" value="'+esc(t.id)+'" style="width:auto">'+esc(t.label);
+    wrap.appendChild(lbl);
+  });
+  var lblLain=document.createElement('label'); lblLain.style.cssText='width:auto;display:flex;align-items:center;gap:4px;font-weight:400';
+  lblLain.innerHTML='<input type="checkbox" id="bk-lainnya-chk" style="width:auto">Lainnya';
+  wrap.appendChild(lblLain);
+  $('bk-lainnya-wrap').classList.add('hid');
+  $('bk-lainnya-chk').onchange=function(){ $('bk-lainnya-wrap').classList.toggle('hid', !this.checked); };
 }
 
 async function muatDaftarMKAdmin(){
@@ -624,6 +653,12 @@ $('bk-go').onclick=async function(){
   if(!ta) return e.textContent='Isi Tahun Ajaran.';
   if(!smt) return e.textContent='Pilih semester.';
   if(!sheetName) return e.textContent='Isi nama sheet roster.';
+  var jenisPenilaian = Array.prototype.slice.call(document.querySelectorAll('.bk-jenis-chk:checked')).map(function(c){return c.value;});
+  var lainnyaDicentang = $('bk-lainnya-chk') && $('bk-lainnya-chk').checked;
+  var lainnyaLabel = $('bk-lainnya-teks') ? $('bk-lainnya-teks').value.trim() : '';
+  if(lainnyaDicentang) jenisPenilaian.push('lainnya');
+  if(!jenisPenilaian.length) return e.textContent='Centang minimal satu jenis penilaian.';
+  if(lainnyaDicentang && !lainnyaLabel) return e.textContent='Isi nama jenis penilaian "Lainnya".';
   var baris = document.querySelectorAll('#bk-files .rosbaris');
   if(!baris.length) return e.textContent='Tambahkan minimal satu file.';
   if(baris.length>8) return e.textContent=PESAN.roster_terlalu_banyak_file;
@@ -651,12 +686,15 @@ $('bk-go').onclick=async function(){
   var ya = await konfirmasi('Buka mata kuliah', 'Buka/perbarui <b>'+esc(mk)+'</b> ('+esc(ta)+' '+esc(smt)+') dengan '+roster.length+' file roster? Data NIM yang sudah ada akan diperbarui, NIM lama tidak dihapus.', 'Ya, buka');
   if(!ya){ this.disabled=false; return; }
 
-  var r = await api({ type:'admin_buka_mk', token:S.admin, mk:mk, tahunAjaran:ta, semester:smt, roster:roster });
+  var r = await api({ type:'admin_buka_mk', token:S.admin, mk:mk, tahunAjaran:ta, semester:smt, roster:roster, jenisPenilaian:jenisPenilaian, lainnyaLabel:lainnyaLabel });
   this.disabled=false;
   if(!r.ok) return e.textContent=pesan(r.reason);
   toast('Mata kuliah dibuka: '+r.diproses+' mahasiswa diproses'+(r.dilewati?(', '+r.dilewati+' baris dilewati'):''));
   $('bk-mk').value=''; $('bk-ta').value=''; $('bk-smt').value=''; $('bk-sheet').value='';
   $('bk-files').innerHTML=''; bkFileCount=0; bkTambahBaris();
+  document.querySelectorAll('.bk-jenis-chk').forEach(function(c){c.checked=false;});
+  if($('bk-lainnya-chk')){ $('bk-lainnya-chk').checked=false; }
+  $('bk-lainnya-wrap').classList.add('hid'); $('bk-lainnya-teks').value='';
   await muatDaftarMKAdmin(); await muatSesiUntukMK();
 };
 
