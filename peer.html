@@ -83,7 +83,17 @@ th.srt:hover{color:var(--teks)}
     </div>
     <p class="err" id="l-err"></p>
     <div class="row"><button class="utama" id="l-go">Masuk</button><button id="l-back">Kembali</button></div>
-    <p class="ket" style="margin-top:10px">Lupa PIN? Hubungi dosen via WA dengan menyebut NIM Anda.</p>
+    <p class="ket" style="margin-top:10px"><a href="#" id="l-lupapin">Lupa PIN? Reset otomatis lewat email</a></p>
+    <div id="w-lupapin" class="hid">
+      <label for="lp-kode">Kode reset (dikirim ke email yang sudah terdaftar di atas)</label>
+      <div class="row"><input id="lp-kode" inputmode="numeric" maxlength="6" autocomplete="off" style="flex:1"><button type="button" class="kecil" id="lp-kirimkode">Kirim kode</button></div>
+      <label for="lp-pin">PIN baru (4 digit)</label>
+      <div class="pinwrap"><input id="lp-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><button type="button" class="mata" data-for="lp-pin">lihat</button></div>
+      <label for="lp-pin2">Ketik ulang PIN baru</label>
+      <div class="pinwrap"><input id="lp-pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><button type="button" class="mata" data-for="lp-pin2">lihat</button></div>
+      <p class="err" id="lp-err"></p>
+      <div class="row"><button class="utama" id="lp-go">Reset PIN & masuk</button><button id="lp-batal">Batal</button></div>
+    </div>
   </div>
 </section>
 
@@ -193,7 +203,7 @@ var PESAN = {
   mk_wajib:'Pilih mata kuliah.', mk_tidak_aktif:'Mata kuliah ini sedang tidak dibuka untuk penilaian.', offering_wajib:'Pilih offering.',
   pin_baru_tidak_cocok:'Jika ini login pertama, centang kotak "login pertama" dan ketik ulang PIN yang sama.',
   email_tidak_valid:'Email harus berakhiran @students.um.ac.id dan memuat NIM atau nama Anda.', email_beda:'Email berbeda dari yang terdaftar saat login pertama.',
-  pin_salah:'PIN salah.', sesi_habis:'Sesi login habis. Silakan masuk lagi.', sesi_tertutup:'Sesi penilaian ini tidak sedang dibuka.',
+  pin_salah:'PIN salah. Kalau lupa, klik "Lupa PIN? Reset otomatis lewat email" di bawah.', sesi_habis:'Sesi login habis. Silakan masuk lagi.', sesi_tertutup:'Sesi penilaian ini tidak sedang dibuka.',
   tidak_boleh_diri_sendiri:'Tidak dapat menilai diri sendiri.', bukan_rekan_sekelompok:'Hanya rekan satu kelompok yang dapat dinilai.',
   nilai_tidak_valid:'Nilai harus bilangan bulat 0 sampai 85.', komentar_pendek:'Alasan minimal 20 karakter.', komentar_panjang:'Alasan maksimal 500 karakter.',
   password_salah:'Password salah.', password_lama_salah:'Password lama salah.', password_pendek:'Password baru minimal 8 karakter.',
@@ -203,7 +213,8 @@ var PESAN = {
   roster_kosong:'Belum ada file roster yang diproses.', roster_terlalu_banyak_file:'Maksimal 8 file sekaligus.', parameter_tidak_valid:'Offering/tugas tidak valid untuk mata kuliah ini.',
   kode_wajib:'Isi kode verifikasi yang dikirim ke email Anda.', kode_salah:'Kode verifikasi salah.', kode_hangus:'Kode kedaluwarsa atau sudah salah terlalu banyak. Klik "Kirim kode" lagi.',
   kode_jeda:'Tunggu sebentar sebelum minta kode lagi.', kode_terlalu_sering:'Terlalu sering minta kode. Coba lagi nanti atau hubungi dosen.', kuota_email:'Server sedang tidak bisa mengirim email. Hubungi dosen.',
-  email_gagal:'Gagal mengirim email. Coba lagi.', email_sudah_dipakai:'Email ini sudah dipakai mahasiswa lain. Pastikan email Anda sendiri.', sudah_terdaftar:'NIM ini sudah pernah membuat PIN. Gunakan menu login biasa (jangan centang "login pertama").'
+  email_gagal:'Gagal mengirim email. Coba lagi.', email_sudah_dipakai:'Email ini sudah dipakai mahasiswa lain. Pastikan email Anda sendiri.', sudah_terdaftar:'NIM ini sudah pernah membuat PIN. Gunakan menu login biasa (jangan centang "login pertama").',
+  belum_terdaftar:'NIM ini belum pernah membuat PIN. Centang "Ini login pertama saya" untuk mendaftar, bukan reset PIN.', email_tidak_sesuai_akun:'Email tidak sesuai dengan yang terdaftar untuk NIM ini.'
 };
 
 var S = { token:null, nim:null, admin:null, tugas:null, detail:null, tsv:'', mkDipilih:null, laporanBaris:[], sortKey:null, sortArah:1 };
@@ -246,7 +257,13 @@ document.querySelectorAll('.mata').forEach(function(btn){
 $('b-mhs').onclick=async function(){ tampil('s-login'); await muatDaftarMKMhs(); };
 $('b-dsn').onclick=function(){ tampil('s-dlogin'); };
 $('l-back').onclick=$('a-back').onclick=function(){ tampil('s-pilih'); };
-$('l-baru').onchange=function(){ $('w-pin2').classList.toggle('hid', !this.checked); };
+$('l-baru').onchange=function(){ $('w-pin2').classList.toggle('hid', !this.checked); if(this.checked){ $('w-lupapin').classList.add('hid'); } };
+$('l-lupapin').onclick=function(e){
+  e.preventDefault();
+  $('l-baru').checked=false; $('w-pin2').classList.add('hid');
+  $('w-lupapin').classList.toggle('hid');
+};
+$('lp-batal').onclick=function(){ $('w-lupapin').classList.add('hid'); };
 
 async function muatDaftarMKMhs(){
   var sel=$('l-mk'); sel.innerHTML='<option value="">Memuat...</option>';
@@ -291,6 +308,38 @@ $('l-kirimkode').onclick=async function(){
   if(!r.ok){ $('l-err').textContent=pesan(r.reason); this.disabled=false; return; }
   toast('Kode terkirim ke email Anda. Cek kotak masuk (dan folder spam).');
   mulaiCooldownKode(this, 60);
+};
+
+$('lp-kirimkode').onclick=async function(){
+  var mk=$('l-mk').value, offering=$('l-offering').value, nim=$('l-nim').value.trim(), email=$('l-email').value.trim();
+  $('lp-err').textContent='';
+  if(!mk) return $('lp-err').textContent=PESAN.mk_wajib;
+  if(!offering) return $('lp-err').textContent=PESAN.offering_wajib;
+  if(!/^\d{12}$/.test(nim)) return $('lp-err').textContent=PESAN.nim_format;
+  if(!email) return $('lp-err').textContent='Isi email yang terdaftar.';
+  this.disabled=true;
+  var r=await api({type:'kirim_kode_lupa',mk:mk,offering:offering,nim:nim,email:email});
+  if(!r.ok){ $('lp-err').textContent=pesan(r.reason); this.disabled=false; return; }
+  toast('Kode terkirim ke email terdaftar Anda. Cek kotak masuk (dan folder spam).');
+  mulaiCooldownKode(this, 60);
+};
+$('lp-go').onclick=async function(){
+  var mk=$('l-mk').value, offering=$('l-offering').value, nim=$('l-nim').value.trim(), email=$('l-email').value.trim();
+  var kode=$('lp-kode').value.trim(), pin=$('lp-pin').value, pin2=$('lp-pin2').value;
+  $('lp-err').textContent='';
+  if(!mk) return $('lp-err').textContent=PESAN.mk_wajib;
+  if(!offering) return $('lp-err').textContent=PESAN.offering_wajib;
+  if(!/^\d{12}$/.test(nim)) return $('lp-err').textContent=PESAN.nim_format;
+  if(!kode) return $('lp-err').textContent=PESAN.kode_wajib;
+  if(!/^\d{4}$/.test(pin)) return $('lp-err').textContent=PESAN.pin_format;
+  if(pin2!==pin) return $('lp-err').textContent=PESAN.pin_baru_tidak_cocok;
+  this.disabled=true;
+  var r=await api({type:'reset_pin_sendiri',mk:mk,offering:offering,nim:nim,email:email,kode:kode,pin:pin,pin2:pin2});
+  this.disabled=false;
+  if(!r.ok) return $('lp-err').textContent=pesan(r.reason);
+  S.token=r.token; S.nim=r.nim; $('lp-kode').value=''; $('lp-pin').value=''; $('lp-pin2').value=''; $('w-lupapin').classList.add('hid');
+  toast('PIN berhasil direset.');
+  await muatHome();
 };
 
 $('l-go').onclick=async function(){
