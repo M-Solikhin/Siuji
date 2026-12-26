@@ -115,7 +115,8 @@ var PESAN = {
   belum_diputuskan: 'Soal ini belum diputuskan dosen.', sudah_direspons: 'Anda sudah menanggapi soal ini. Muat ulang halaman.',
   poin_setuju_tidak_valid: 'Poin disetujui harus angka lebih dari 0 sampai 100, paling banyak dua angka di belakang koma.',
   waktu_tidak_valid: 'Waktu selesai harus setelah waktu mulai dan belum lewat.', jumlah_file: 'Upload 1 sampai 8 file roster.', file_tidak_valid: 'Isi file roster tidak valid, offering',
-  nim_ganda: 'NIM ini muncul di lebih dari satu file:', nim_bukan_kelas: 'NIM ini tidak ada di roster kelas tersebut:', tidak_ditemukan: 'Data tidak ditemukan.', data_tidak_lengkap: 'Data belum lengkap.'
+  nim_ganda: 'NIM ini muncul di lebih dari satu file:', nim_bukan_kelas: 'NIM ini tidak ada di roster kelas tersebut:', tidak_ditemukan: 'Data tidak ditemukan.', data_tidak_lengkap: 'Data belum lengkap.',
+  tidak_terdaftar: 'NIM ini belum pernah membuat PIN. Gunakan tab "Pertama kali" untuk mendaftar.', email_tidak_sesuai_akun: 'Email tidak sesuai dengan yang terdaftar untuk NIM ini.'
 };
 function pesan(r) { return (PESAN[r.reason] || 'Terjadi kesalahan (' + r.reason + '). Coba lagi.') + (r.detail ? ' ' + r.detail : ''); }
 
@@ -197,6 +198,7 @@ function tab(aktif) {
   return '<div class="row"><button style="flex:1" id="t-masuk" class="' + (aktif === 'masuk' ? 'aktif' : '') + '">Sudah punya PIN</button><button style="flex:1" id="t-daftar" class="' + (aktif === 'daftar' ? 'aktif' : '') + '">Pertama kali</button></div>';
 }
 var kakiLogin = '<p class="ket" style="text-align:center">Lupa PIN? Hubungi dosen dan sebutkan NIM Anda.<br><button class="tautan" id="k-dosen" style="margin-top:8px">Masuk sebagai dosen</button></p>';
+var kakiMasuk = '<p class="ket" style="text-align:center"><button class="tautan" id="k-dosen" style="margin-top:8px">Masuk sebagai dosen</button></p>';
 function pasangTab() {
   $('t-masuk').onclick = function () { layarMasuk(); };
   $('t-daftar').onclick = function () { layarDaftar(); };
@@ -209,9 +211,47 @@ function layarMasuk(teks) {
   tampil('<div class="card">' + tab('masuk') +
     '<div><label for="nim">NIM</label><input id="nim" inputmode="numeric" maxlength="12" autocomplete="off" value="' + esc(M.nim) + '"></div>' +
     '<div><label for="email">Gunakan email UM (@students.um.ac.id)</label><input id="email" type="email" autocomplete="off"></div>' + kolomPin('pin', 'PIN 4 digit') +
-    '<div class="kotak merah" id="err" role="alert">' + esc(teks) + '</div><button class="utama penuh" id="go">Masuk</button></div>' + kakiLogin, 'sempit');
+    '<p class="ket"><button class="tautan" id="lp-buka" type="button">Lupa PIN? Reset otomatis lewat email</button></p>' +
+    '<div id="w-lupa" hidden><div><button class="penuh" id="lp-kirim-kode" type="button">Kirim kode reset ke email terdaftar</button></div>' +
+    '<div><label for="lp-kode">Kode reset 6 angka</label><input id="lp-kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p class="ket" id="lp-info" role="status">Klik tombol di atas, lalu buka email yang sudah terdaftar di akun ini.</p></div>' +
+    kolomPin('lp-pin', 'PIN baru 4 digit') + kolomPin('lp-pin2', 'Ulangi PIN baru') + '<p class="ket" id="lp-info-pin" role="status">Ketik PIN yang sama sekali lagi.</p>' +
+    '<button class="utama penuh" id="lp-go" type="button" style="margin-top:8px">Reset PIN & masuk</button></div>' +
+    '<div class="kotak merah" id="err" role="alert">' + esc(teks) + '</div><button class="utama penuh" id="go">Masuk</button></div>' + kakiMasuk, 'sempit');
   pasangTab(); pasangPin(); masukEnter('go');
   $('nim').oninput = hanyaNim;
+  $('lp-pin').dataset.lagi = $('lp-pin2').dataset.lagi = 'cekPinLupa';
+  ['lp-kode', 'lp-pin', 'lp-pin2'].forEach(function (id) { $(id).onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('lp-go').click(); } }; });
+  $('lp-kode').oninput = function () { this.value = this.value.replace(/\D/g, ''); };
+  $('lp-buka').onclick = function () { $('w-lupa').hidden = !$('w-lupa').hidden; };
+  $('lp-kirim-kode').onclick = async function () {
+    galat('err');
+    var tombol = this, nim = $('nim').value, email = $('email').value.trim();
+    if (nim.length !== 12) return galat('err', PESAN.nim_format);
+    if (!email) return galat('err', 'Isi email UM yang sudah terdaftar di akun ini.');
+    var r = await kirim(tombol, { type: 'kirim_kode_lupa', nim: nim, email: email });
+    if (!r.ok) return galat('err', pesan(r));
+    $('lp-info').textContent = 'Kode dikirim ke ' + email + '. Berlaku 10 menit. Kalau belum masuk, periksa folder Spam.';
+    $('lp-kode').focus();
+    var sisa = 60; tombol.disabled = true;
+    (function hitung() {
+      tombol.textContent = sisa ? 'Kirim lagi (' + sisa + ')' : 'Kirim kode reset ke email terdaftar';
+      if (!sisa--) { tombol.disabled = false; return; }
+      if (tombol.isConnected) setTimeout(hitung, 1000);
+    })();
+  };
+  $('lp-go').onclick = async function () {
+    galat('err');
+    var b = { type: 'reset_pin_sendiri', nim: $('nim').value, email: $('email').value.trim(), kode: $('lp-kode').value, pin: $('lp-pin').value, pin2: $('lp-pin2').value };
+    if (b.nim.length !== 12) return galat('err', PESAN.nim_format);
+    if (!b.email) return galat('err', 'Isi email UM yang sudah terdaftar di akun ini.');
+    if (b.kode.length !== 6) return galat('err', 'Masukkan 6 angka kode reset yang dikirim ke email Anda.');
+    if (b.pin.length !== 4) return galat('err', PESAN.pin_format);
+    if (b.pin !== b.pin2) return galat('err', PESAN.pin_beda);
+    var r = await kirim(this, b);
+    if (!r.ok) return galat('err', pesan(r));
+    toast('PIN berhasil direset.');
+    sesiMahasiswa(r.token, b.nim);
+  };
   $('go').onclick = async function () {
     galat('err');
     var b = { type: 'login', nim: $('nim').value, email: $('email').value.trim(), pin: $('pin').value };
@@ -310,6 +350,11 @@ function layarAkun() {
 }
 window.cekPin = function () {
   var a = $('pin').value, b = $('pin2').value, e = $('info-pin');
+  e.textContent = b.length < 4 ? 'Ketik PIN yang sama sekali lagi.' : a === b ? 'PIN sama.' : 'PIN tidak sama. Periksa lagi.';
+  e.style.color = b.length < 4 ? '' : a === b ? 'var(--ok)' : 'var(--bahaya)';
+};
+window.cekPinLupa = function () {
+  var a = $('lp-pin').value, b = $('lp-pin2').value, e = $('lp-info-pin');
   e.textContent = b.length < 4 ? 'Ketik PIN yang sama sekali lagi.' : a === b ? 'PIN sama.' : 'PIN tidak sama. Periksa lagi.';
   e.style.color = b.length < 4 ? '' : a === b ? 'var(--ok)' : 'var(--bahaya)';
 };
