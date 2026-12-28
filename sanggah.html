@@ -29,12 +29,14 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;min-he
 button:hover,.btn:hover{background:var(--bg)}
 button.utama{background:var(--biru);color:#fff;border-color:var(--biru)}
 button.utama:hover{background:#0a3480}
-button.btn-hijau,button.btn-kuning{border-bottom-width:4px;font-weight:600;transition:transform .05s,box-shadow .05s}
+button.btn-hijau,button.btn-kuning,button.btn-merah{border-bottom-width:4px;font-weight:600;transition:transform .05s,box-shadow .05s}
 button.btn-hijau{background:#1e8f52;color:#fff;border-color:#0d4027}
 button.btn-hijau:hover{background:#23a05e}
 button.btn-kuning{background:#f2a712;color:#3a2600;border-color:#8a5c14}
 button.btn-kuning:hover{background:#ffb524}
-button.btn-hijau:active,button.btn-kuning:active{border-bottom-width:1px;transform:translateY(3px)}
+button.btn-merah{background:#c0392b;color:#fff;border-color:#6b1f16}
+button.btn-merah:hover{background:#d8432f}
+button.btn-hijau:active,button.btn-kuning:active,button.btn-merah:active{border-bottom-width:1px;transform:translateY(3px)}
 button.aktif{border-color:var(--biru);background:var(--muda);color:var(--biru);font-weight:600}
 button:disabled{opacity:.55;cursor:wait}
 button.tautan{border:0;background:none;padding:0;min-height:0;color:var(--biru);text-decoration:underline;text-align:left}
@@ -110,6 +112,7 @@ var PESAN = {
   sesi_habis: 'Sesi login habis. Silakan masuk lagi.', nim_format: 'NIM harus 12 digit angka.', pin_format: 'PIN harus 4 digit angka.',
   data_salah: 'Data salah. NIM, nama, atau offering tidak sesuai dengan data dosen. Periksa kembali isian Anda.',
   masa_tutup: 'Masa sanggah untuk kelas Anda sedang ditutup.', sudah_terdaftar: 'NIM ini sudah punya PIN. Gunakan "Sudah punya PIN". Lupa PIN? Hubungi dosen untuk reset.',
+  sudah_diputuskan: 'Pengajuan ini sudah mulai diputuskan dosen, jadi tidak bisa dibatalkan lagi. Muat ulang halaman untuk melihat status terbaru.',
   email_tidak_valid: 'Email tidak sesuai dengan data Anda. Gunakan email UM (@students.um.ac.id) milik Anda sendiri.', hp_format: 'No. WhatsApp harus diawali 08 dan terdiri dari 10 sampai 15 angka.',
   kode_salah: 'Kode verifikasi salah. Periksa lagi email Anda.', kode_hangus: 'Kode verifikasi tidak berlaku lagi. Klik "Kirim kode" untuk meminta kode baru.',
   kode_jeda: 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.', kode_terlalu_sering: 'Kode sudah terlalu sering diminta. Coba lagi satu jam lagi.',
@@ -551,7 +554,8 @@ function layarForm(kabar) {
       : '<p class="ket">Masa sanggah berlangsung sampai ' + esc(k.batas) + '.</p>')
       : '<div class="kotak kuning">Masa sanggah sedang ditutup. Pengajuan yang sudah terkirim tetap bisa dilihat.</div>') +
     '<div><span class="lbl">Kategori ujian</span><div class="row">' + ['UTS', 'UAS'].map(function (x) { return '<button data-kat="' + x + '" class="' + (x === M.kategori ? 'aktif' : '') + '" style="min-width:96px">' + x + '</button>'; }).join('') + '</div></div></div>';
-  if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + teksPoin(a.poin) + '</b>.' : '') + '</p></div>';
+  if (a) h += '<div class="card"><div class="row sp"><b>Pengajuan ' + M.kategori + ' Anda</b><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></div><p class="ket">Terakhir diperbarui ' + esc(a.diperbarui) + '.' + (a.status === 'Disetujui' ? ' Poin bonus disetujui: <b>+' + teksPoin(a.poin) + '</b>.' : '') + '</p>' +
+    (k.buka && a.status === 'Menunggu' ? '<button id="batal-pengajuan" class="btn-merah">Batalkan seluruh pengajuan ' + M.kategori + '</button>' : '') + '</div>';
   if (k.buka) {
     h += '<div class="card"><div><label for="jml">Berapa soal bonus yang ingin Anda sanggah di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Soal bonus yang sudah mendapat poin penuh tidak perlu dimasukkan. Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div>' +
       '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, status soal (misalnya "Salah" atau "Belum dijawab"), tulisan poinnya, isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar. Kalau poin tidak terbaca, Anda harus mengupload ulang gambar yang lebih jelas.</div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
@@ -563,6 +567,16 @@ function layarForm(kabar) {
   tampil(h);
   isi.querySelectorAll('[data-kat]').forEach(function (b) { b.onclick = function () { M.kategori = this.dataset.kat; layarForm(); }; });
   if ($('kelas')) $('kelas').onchange = function () { M.kelas = this.selectedIndex; layarForm(); };
+  if ($('batal-pengajuan')) $('batal-pengajuan').onclick = async function () {
+    if (!confirm('Yakin ingin membatalkan seluruh pengajuan ' + M.kategori + ' ini? Semua soal bonus dan screenshot yang sudah diupload akan dihapus, seperti belum pernah mengajukan.')) return;
+    galat('err');
+    var r = await kirim(this, { type: 'batalkan_pengajuan', token: M.token, id: a.id, versi: a.versi });
+    if (!r.ok) return galat('err', pesan(r));
+    delete M.draf[kunciDraf()];
+    M.data = r;
+    M.kelas = Math.max(0, r.kelas.findIndex(function (x) { return x.mk === k.mk && x.periode === k.periode; }));
+    layarForm('Pengajuan ' + M.kategori + ' dibatalkan.');
+  };
   if (k.buka) {
     $('jml').value = draf().length;
     $('jml').onchange = function () {
@@ -595,15 +609,19 @@ function gambarSoal(bisa) {
       '<div class="dua"><div><label for="d' + i + '">Poin yang didapat</label><input id="d' + i + '" data-k="didapat" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.didapat)) + '"' + kunci + '></div>' +
       '<div><label for="s' + i + '">Poin seharusnya (bonus)</label><input id="s' + i + '" data-k="seharusnya" inputmode="decimal" maxlength="6" autocomplete="off" value="' + esc(teksPoin(s.seharusnya)) + '"' + kunci + '></div></div>' +
       '<div class="row"><span class="ket">Selisih soal ini</span><span class="bd hijau" data-selisih></span></div><p class="ket" data-baca role="status"></p>' +
-      (bisa && !s.terkunci ? '<div class="kotak hijau" data-penuh role="status" hidden>Soal ini sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini, lalu kirim soal bonus lainnya.<br><button data-hapus style="margin-top:8px">Hapus soal ini</button>' : 'Ganti gambar dengan soal bonus lain. Kalau tidak ada soal bonus lain, Anda tidak perlu mengirim pengajuan.') + '</div>' : '') +
+      (bisa && !s.terkunci ? '<div class="kotak hijau" data-penuh role="status" hidden>Soal ini sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini, lalu kirim soal bonus lainnya.' : 'Ganti gambar dengan soal bonus lain. Kalau tidak ada soal bonus lain, Anda tidak perlu mengirim pengajuan.') + '</div>' : '') +
       '<div><label for="j' + i + '">Jenis masalah</label><select id="j' + i + '" data-k="jenis"' + kunci + '>' + opsi(JENIS, s.jenis) + '</select></div>' +
-      '<div><label for="k' + i + '">Komentar (wajib diisi)</label><textarea id="k' + i + '" data-k="komentar" rows="2" maxlength="500" placeholder="Jelaskan masalah pada soal ini"' + kunci + '>' + esc(s.komentar) + '</textarea></div></div></div>';
+      '<div><label for="k' + i + '">Komentar (wajib diisi)</label><textarea id="k' + i + '" data-k="komentar" rows="2" maxlength="500" placeholder="Jelaskan masalah pada soal ini"' + kunci + '>' + esc(s.komentar) + '</textarea></div>' +
+      (bebas && l.length > 1 ? '<button data-hapus class="btn-merah">Batalkan soal ini</button>' : '') + '</div></div>';
   }).join('');
   $('daftar-soal').querySelectorAll('[data-i]').forEach(function (kartu) {
     var i = Number(kartu.dataset.i);
     kartu.querySelectorAll('[data-k]').forEach(function (e) { e.oninput = function () { l[i][this.dataset.k] = this.value; l[i].diketik = true; hitung(); }; });
     var hapus = kartu.querySelector('[data-hapus]');
-    if (hapus) hapus.onclick = function () { l.splice(i, 1); $('jml').value = l.length; galat('err'); gambarSoal(true); };
+    if (hapus) hapus.onclick = function () {
+      if (!sudahPenuh(l[i]) && !confirm('Batalkan soal bonus ini? Isian dan screenshot untuk soal ini akan hilang.')) return;
+      l.splice(i, 1); $('jml').value = l.length; galat('err'); gambarSoal(true);
+    };
     var btnRevisi = kartu.querySelector('[data-revisi]'), btnTerima = kartu.querySelector('[data-terima]'), formRevisi = kartu.querySelector('[data-form-revisi]');
     // "Terima Keputusan" tetap tampil walau form revisi dibuka, supaya mahasiswa yang berubah pikiran masih bisa langsung menerima tanpa perlu membatalkan dulu.
     if (btnRevisi) btnRevisi.onclick = function () { formRevisi.hidden = false; btnRevisi.hidden = true; $('rk' + i).focus(); };
