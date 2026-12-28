@@ -928,19 +928,24 @@ function gambarDaftar() {
   if (btnMassal) btnMassal.onclick = async function () {
     var pilih = aman.filter(function (a) { return D.pilihMassal[a.id]; });
     if (!pilih.length) return;
-    this.disabled = true; this.textContent = 'Memproses ' + pilih.length + ' pengajuan…';
+    // Tampilkan waktu berjalan supaya terlihat prosesnya masih hidup (bukan macet) selama permintaan tunggal ini diproses.
+    var btn = this, mulai = Date.now();
+    var tampilkanLama = function () { btn.textContent = 'Memproses ' + pilih.length + ' pengajuan… (' + Math.round((Date.now() - mulai) / 1000) + ' detik)'; };
+    btn.disabled = true; tampilkanLama();
+    var jam = setInterval(tampilkanLama, 1000);
     var soalPerPengajuan = pilih.map(function (a) {
       var bisaPoin = a.soal[0].poin !== undefined;
       return a.soal.map(function (s) { var p = usulPoin(s); return { id: s.id, setuju: p !== 0, catatan: s.catatan, poin: p !== 0 && bisaPoin ? p : undefined }; });
     });
-    var r = await aksiDosen(this, { type: 'admin_putusan_massal', daftar: pilih.map(function (a, i) { return { id: a.id, versi: a.versi, soal: soalPerPengajuan[i] }; }) });
-    var sukses = 0, gagal = 0;
+    var r = await aksiDosen(null, { type: 'admin_putusan_massal', daftar: pilih.map(function (a, i) { return { id: a.id, versi: a.versi, soal: soalPerPengajuan[i] }; }) });
+    clearInterval(jam);
+    var lama = Math.round((Date.now() - mulai) / 1000), sukses = 0, gagal = 0;
     if (r && r.ok) r.hasil.forEach(function (h, i) {
       var a = pilih[i], bisaPoin = a.soal[0].poin !== undefined;
       if (h.ok) { a.status = h.status; a.poin = h.poin; a.versi = h.versi; a.soal.forEach(function (s, j) { s.setuju = soalPerPengajuan[i][j].setuju; s.catatan = soalPerPengajuan[i][j].catatan; if (bisaPoin) s.poin = soalPerPengajuan[i][j].setuju ? soalPerPengajuan[i][j].poin : 0; }); delete D.pilihMassal[a.id]; sukses++; }
       else gagal++;
     }); else gagal = pilih.length;
-    toast(sukses + ' pengajuan disetujui' + (gagal ? ', ' + gagal + ' gagal (data mungkin sudah berubah, muat ulang data lalu coba lagi)' : '') + '.');
+    toast(sukses + ' pengajuan disetujui' + (gagal ? ', ' + gagal + ' gagal (data mungkin sudah berubah, muat ulang data lalu coba lagi)' : '') + ' (' + lama + ' detik).');
     gambarDaftar(); gambarExport();
   };
   gambarDetail();
