@@ -19,10 +19,16 @@ h2{font-size:17px;margin:0 0 8px}
 label{display:block;font-size:13px;color:var(--abu);margin:10px 0 4px}
 input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--garis);border-radius:8px;font:inherit;background:#fff}
 textarea{resize:vertical}
-button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--garis);background:#fff;cursor:pointer}
-button.utama{background:var(--biru);color:#fff;border-color:var(--biru)}
-button.bahaya{color:var(--bahaya);border-color:var(--bahaya)}
-button.kecil{padding:5px 9px;font-size:12px}
+button{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--garis);background:#fff;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.08);transition:transform .08s,box-shadow .08s;transform:translateY(0)}
+button:hover{filter:brightness(0.97)}
+button:active{transform:translateY(2px);box-shadow:0 0 0 rgba(0,0,0,.08)}
+button.utama{background:linear-gradient(180deg,#1348ad,var(--biru));color:#fff;border-color:#092a63;box-shadow:0 3px 0 #092a63}
+button.utama:active{box-shadow:0 0 0 #092a63}
+button.bahaya{background:linear-gradient(180deg,#c73a30,var(--bahaya));color:#fff;border-color:#7a160f;box-shadow:0 3px 0 #7a160f}
+button.bahaya:active{box-shadow:0 0 0 #7a160f}
+button.kecil{padding:5px 9px;font-size:12px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+button.kecil:active{box-shadow:0 0 0 rgba(0,0,0,.08)}
+button:disabled{filter:grayscale(.3) brightness(1.05);cursor:not-allowed;box-shadow:none;transform:translateY(0)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sp{justify-content:space-between}
 .bd{font-size:12px;padding:2px 8px;border-radius:8px;background:#eceff5;color:var(--abu);white-space:nowrap}
@@ -45,7 +51,8 @@ th.srt:hover{color:var(--teks)}
 .hid{display:none}
 .pinwrap{position:relative}
 .pinwrap input{padding-right:40px}
-.pinwrap button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border:none;background:transparent;color:var(--abu)}
+.pinwrap button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border:none;background:transparent;color:var(--abu);box-shadow:none;font-weight:400}
+.pinwrap button:active{transform:none}
 .filterbar input{padding:5px 7px;font-size:12px;margin-top:2px}
 .rosbaris{border:1px solid var(--garis);border-radius:8px;padding:8px;margin-bottom:8px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:10;font-size:14px}
