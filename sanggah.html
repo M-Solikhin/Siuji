@@ -1059,7 +1059,7 @@ function gambarExport(kabar, manual) {
     (tunggu ? '<div class="kotak kuning">' + tunggu + ' pengajuan di tampilan ini belum diputuskan, jadi poinnya belum masuk ke tabel.</div>' : '') +
     (luar.length ? '<div class="kotak kuning">Punya poin disetujui tetapi tidak ada di file roster terbaru: ' + esc(luar.join(', ')) + '.</div>' : '') +
     '<div class="kotak hijau" role="status">' + esc(kabar) + '</div>' + (manual ? '<div><label for="manual">Browser menolak penyalinan otomatis. Klik kotak ini, lalu tekan Ctrl+A dan Ctrl+C.</label><textarea id="manual" rows="6" readonly>' + esc(manual) + '</textarea></div>' : '') +
-    (baris.length ? '<div class="tbl"><table><thead><tr><th>No</th><th>NIM</th><th>Nama</th><th>MK</th><th>Offering</th>' + kol.map(function (k) { return '<th class="angka">' + k + '</th>'; }).join('') + '</tr></thead><tbody>' + baris.map(function (b) {
+    (baris.length ? '<div class="tbl tbl-tinggi"><table><thead><tr><th>No</th><th>NIM</th><th>Nama</th><th>MK</th><th>Offering</th>' + kol.map(function (k) { return '<th class="angka">' + k + '</th>'; }).join('') + '</tr></thead><tbody>' + baris.map(function (b) {
       return '<tr><td>' + b.no + '</td><td>' + esc(b.nim) + '</td><th scope="row">' + esc(b.nama) + '</th><td>' + esc(b.mk) + '</td><td>' + esc(b.off) + '</td>' + b.p.map(function (p) { return '<td class="angka poin">' + teksPoin(p) + '</td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada roster. Upload file roster di "Buka masa sanggah".</p>');
   pasangFilter('e', f, function () { gambarExport(); });
