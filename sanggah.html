@@ -874,7 +874,8 @@ function layarDosen() {
 }
 
 /* ===== Dosen: verifikasi ===== */
-var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Jml soal bonus'], ['poinDiajukan', 'Poin diajukan'], ['poin', 'Poin disetujui'], ['cek', 'Cek gambar'], ['status', 'Status'], ['respons', 'Respons mhs']];
+var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Jml soal bonus'], ['poinDiajukan', 'Poin diajukan'], ['poin', 'Poin disetujui'], ['cek', 'Cek gambar'], ['status', 'Status'], ['respons', 'Respons mhs'], ['hp', 'No. WA']];
+function tautanWa(hp) { return '<a href="https://wa.me/62' + hp.slice(1) + '" target="_blank" rel="noopener">' + esc(hp) + '</a>'; }
 // Ringkasan satu pengajuan: apakah poin yang dikirim sama dengan yang terbaca di gambar, dan apakah ada dugaan gambar sama dengan soal lain.
 function cekGambar(a) {
   var diedit = a.soal.filter(function (s) { return s.terbaca && !cocokBaca(s, s.terbaca); }).length;
@@ -960,7 +961,7 @@ function gambarDaftar() {
       var idx = D.urut.findIndex(function (u) { return u.k === k[0]; }), ini = idx >= 0, turun = ini && D.urut[idx].turun, bertingkat = urutAktif.length > 1;
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + (ini && bertingkat ? ' <sup>' + (idx + 1) + '</sup>' : '') + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : turun ? '↓' : '↑') + '</span></button></th>';
     }).join('') + '</tr></thead><tbody>' + l.map(function (a) {
-      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td>' + (a.status === 'Menunggu' ? '–' : '+' + teksPoin(a.poin)) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + (a.ulang && a.status === 'Menunggu' ? 'Diajukan ulang' : esc(a.status)) + '</span></td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td></tr>';
+      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td>' + (a.status === 'Menunggu' ? '–' : '+' + teksPoin(a.poin)) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + (a.ulang && a.status === 'Menunggu' ? 'Diajukan ulang' : esc(a.status)) + '</span></td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td><td>' + (/^08\d+$/.test(a.hp) ? tautanWa(a.hp) : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada pengajuan untuk filter ini.</p>');
   pasangFilter('f', f, gambarDaftar);
   $('p-daftar').querySelectorAll('[data-lvl]').forEach(function (sel) { sel.onchange = function () { var i = +this.dataset.lvl; D.urut = D.urut.slice(0, i); D.urut.push({ k: this.value, turun: false }); gambarDaftar(); }; });
@@ -1010,7 +1011,7 @@ function gambarDetail() {
   // Soal yang sudah disetujui mahasiswa terkunci dari pengeditan tak sengaja; tombol "Perbaiki" membukanya lagi untuk soal itu saja.
   // Dibuka ulang setiap kali kartu ini ditampilkan, supaya default-nya selalu terkunci.
   var dibuka = {};
-  var wa = /^08\d+$/.test(a.hp) ? ' · <a href="https://wa.me/62' + a.hp.slice(1) + '" target="_blank" rel="noopener">WA ' + esc(a.hp) + '</a>' : '';
+  var wa = /^08\d+$/.test(a.hp) ? ' · ' + tautanWa(a.hp) : '';
   w.innerHTML = '<div class="card"><div class="row sp"><div><h2>' + esc(a.nama) + ' · ' + esc(a.nim) + ' · ' + esc(a.kategori) + ' · ' + a.soal.length + ' soal bonus</h2><p class="ket">' + esc(a.label) + ' offering ' + esc(a.off) + ' · dikirim ' + esc(a.dikirim) + (a.diperbarui !== a.dikirim ? ' · diperbarui ' + esc(a.diperbarui) : '') + wa + '</p></div><button id="semua">Setuju semua</button></div>' +
     (a.ulang ? '<div class="kotak kuning">Pengajuan ini sudah pernah Anda putuskan, lalu mahasiswa mengajukan ulang (menambah/mengubah soal) — periksa lagi dengan teliti.</div>' : '') +
     (bisaPoin ? '' : '<div class="kotak kuning">Kolom "Poin disetujui" muncul setelah Apps Script versi terbaru dipasang. Untuk sementara, soal yang dicentang mendapat selisih yang diajukan mahasiswa.</div>') +
