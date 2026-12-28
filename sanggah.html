@@ -112,11 +112,12 @@ var PESAN = {
   kode_jeda: 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.', kode_terlalu_sering: 'Kode sudah terlalu sering diminta. Coba lagi satu jam lagi.',
   kuota_email: 'Batas pengiriman email hari ini sudah habis. Coba lagi besok atau hubungi dosen.', email_gagal: 'Email gagal dikirim. Coba lagi, atau hubungi dosen.',
   pin_beda: 'Kedua PIN belum sama.', login_salah: 'NIM, email, atau PIN salah. Jika belum pernah mendaftar, pilih "Pertama kali".',
-  jumlah_soal: 'Jumlah soal bonus harus 1 sampai 10.', poin_tidak_valid: 'Poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma, dan poin seharusnya lebih besar dari poin yang didapat.',
+  jumlah_soal: 'Jumlah soal bonus harus 1 sampai ' + MAKS_SOAL + '.', poin_tidak_valid: 'Poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma, dan poin seharusnya lebih besar dari poin yang didapat.',
   komentar_kosong: 'Komentar wajib diisi untuk semua soal bonus.', komentar_panjang: 'Komentar maksimal 500 karakter.',
   gambar_kosong: 'Screenshot wajib dipilih untuk semua soal bonus.', gambar_besar: 'Ukuran gambar terlalu besar.', gambar_rusak: 'Gambar tidak bisa dibaca. Pilih file JPG atau PNG.',
   data_berubah: 'Data ini baru saja berubah. Muat ulang data lalu periksa lagi.', bukan_kelas_anda: 'Anda tidak terdaftar di kelas ini.',
   password_salah: 'Password salah.', password_pendek: 'Password baru minimal 8 karakter.', belum_diatur: 'Password dosen belum diatur di Script Properties (sanggah_admin_pwd).',
+  email_belum_diatur: 'Reset password lewat email belum diatur. Hubungi pengelola aplikasi untuk mengisi Script Properties (sanggah_admin_email).',
   soal_terkunci: 'Soal ini sudah diputuskan dosen, jadi tidak bisa diubah atau dihapus lagi. Tambahkan soal baru kalau ingin mengajukan ulang.',
   belum_diputuskan: 'Soal ini belum diputuskan dosen.', sudah_direspons: 'Anda sudah menanggapi soal ini. Muat ulang halaman.',
   poin_setuju_tidak_valid: 'Poin disetujui harus angka lebih dari 0 sampai 100, paling banyak dua angka di belakang koma.',
@@ -170,19 +171,28 @@ function header(periode, identitas) {
   $('identitas').textContent = identitas || '';
   $('keluar').hidden = !identitas;
 }
-function kolomPin(id, label) {
-  return '<div><label for="' + id + '">' + label + '</label><div class="pin"><input id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' +
-    '<button type="button" data-mata aria-label="Tampilkan PIN"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="coret" d="M4 20 20 4"/></svg></button></div></div>';
+function kolomMata(id, kata) {
+  return '<button type="button" data-mata="' + kata + '" aria-label="Tampilkan ' + kata + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="coret" d="M4 20 20 4"/></svg></button>';
 }
-function pasangPin() {
-  isi.querySelectorAll('.pin input').forEach(function (i) { i.oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); if (this.dataset.lagi) window[this.dataset.lagi](); }; });
+function kolomPin(id, label) {
+  return '<div><label for="' + id + '">' + label + '</label><div class="pin"><input id="' + id + '" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' + kolomMata(id, 'PIN') + '</div></div>';
+}
+// Dipakai untuk password dosen (bebas, bukan 4 digit angka) — tampilan sama dengan kolomPin, tanpa pembatasan hanya angka.
+function kolomSandi(id, label, autocomplete) {
+  return '<div><label for="' + id + '">' + label + '</label><div class="pin"><input id="' + id + '" type="password" autocomplete="' + autocomplete + '">' + kolomMata(id, 'password') + '</div></div>';
+}
+function pasangMata() {
   isi.querySelectorAll('[data-mata]').forEach(function (b) {
     b.onclick = function () {
       var buka = isi.querySelector('.pin input').type === 'password';
       isi.querySelectorAll('.pin input').forEach(function (i) { i.type = buka ? 'text' : 'password'; });
-      isi.querySelectorAll('[data-mata]').forEach(function (x) { x.setAttribute('aria-label', buka ? 'Sembunyikan PIN' : 'Tampilkan PIN'); x.querySelector('.coret').style.display = buka ? 'none' : ''; });
+      isi.querySelectorAll('[data-mata]').forEach(function (x) { x.setAttribute('aria-label', (buka ? 'Sembunyikan ' : 'Tampilkan ') + x.dataset.mata); x.querySelector('.coret').style.display = buka ? 'none' : ''; });
     };
   });
+}
+function pasangPin() {
+  isi.querySelectorAll('.pin input').forEach(function (i) { i.oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); if (this.dataset.lagi) window[this.dataset.lagi](); }; });
+  pasangMata();
 }
 function hanyaNim() { this.value = this.value.replace(/\D/g, '').slice(0, 12); }
 function masukEnter(tombol) { isi.querySelectorAll('input').forEach(function (i) { i.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $(tombol).click(); } }; }); }
@@ -494,7 +504,7 @@ function bacaPoin(gambar) {
 }
 function cocokBaca(s, b) { return angka(s.didapat) === b.didapat && angka(s.seharusnya) === b.maks; }
 function teksBaca(b) { return teksPoin(b.didapat) + ' dari ' + teksPoin(b.maks) + (b.status ? ', status "' + b.status + '"' : ''); }
-// Gambar baru yang poinnya tidak terbaca harus diganti sebelum pengajuan bisa dikirim.
+// Gambar yang tulisan poinnya tidak ditemukan otomatis: tetap boleh dikirim dengan poin isian sendiri, dosen yang memeriksa gambarnya.
 function perluUlang(s) { return !!s.gambar && !s.membaca && s.terbaca === null; }
 // Soal yang poinnya sudah penuh (misalnya 1 dari 1) tidak punya selisih, jadi tidak perlu disanggah.
 function adaYangPerluRespons() {
@@ -519,7 +529,7 @@ function kelasBaca(s) {
 function infoBaca(s) {
   if (s.membaca) return 'Membaca poin dari gambar…';
   if (s.terbaca === undefined) return '';
-  if (perluUlang(s)) return 'Poin tidak terbaca di gambar ini. Klik "Ganti gambar" dan upload ulang screenshot yang menampilkan nomor soal, status soal, tulisan poinnya (misalnya "Poin 0,25 dari 1,00"), isi soal, dan jawaban Anda dengan jelas dan tidak terpotong.';
+  if (perluUlang(s)) return 'Poin tidak terbaca otomatis di gambar ini. Isi poin sendiri, lalu dosen akan memeriksa gambarnya. Kalau mau, Anda bisa klik "Ganti gambar" dan upload screenshot yang lebih jelas (menampilkan nomor soal, status soal, tulisan poinnya, isi soal, dan jawaban Anda tidak terpotong) supaya terbaca otomatis.';
   if (!s.terbaca) return 'Gambar ini tidak bisa dibaca otomatis di perangkat Anda. Isi poin sendiri, lalu dosen akan memeriksa gambarnya.';
   if (s.terbaca.bentrok) return 'Poin yang terbaca (' + teksBaca(s.terbaca) + ') tidak cocok dengan status soalnya. Periksa poinnya. Dosen akan memeriksa gambar ini.';
   return cocokBaca(s, s.terbaca) ? 'Terisi dari gambar: ' + teksBaca(s.terbaca) + '. Periksa kembali sebelum mengirim.' : 'Berbeda dari yang terbaca di gambar (' + teksBaca(s.terbaca) + '). Dosen akan memeriksa gambar ini.';
@@ -691,7 +701,6 @@ async function kirimPengajuan() {
     var n = 'Soal bonus ' + (i + 1) + ': ';
     if (!s.gambar && !s.id) salah = n + 'screenshot belum dipilih.';
     else if (s.membaca) salah = n + 'poin masih dibaca dari gambar. Tunggu sebentar, lalu kirim lagi.';
-    else if (perluUlang(s)) salah = n + 'poin tidak terbaca di gambar. Upload ulang screenshot yang lebih jelas.';
     else if (isNaN(angka(s.didapat)) || isNaN(angka(s.seharusnya))) salah = n + 'poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma.';
     else if (sudahPenuh(s)) salah = n + 'sudah mendapat poin penuh, jadi tidak perlu disanggah. ' + (l.length > 1 ? 'Hapus soal ini sebelum mengirim.' : 'Ganti dengan soal bonus lain yang poinnya belum penuh.');
     else if (angka(s.seharusnya) <= angka(s.didapat)) salah = n + 'poin seharusnya harus lebih besar dari poin yang didapat.';
@@ -726,9 +735,41 @@ window.addEventListener('beforeunload', function (e) { if (adaYangPerluRespons()
 var D = null;
 function layarMasukDosen(teks) {
   header();
-  tampil('<div class="card"><h2>Login dosen</h2><div><label for="pwd">Password</label><input id="pwd" type="password" autocomplete="current-password"></div>' +
+  tampil('<div class="card"><h2>Login dosen</h2>' + kolomSandi('pwd', 'Password', 'current-password') +
+    '<p class="ket"><button class="tautan" id="lp-buka" type="button">Lupa password? Reset otomatis lewat email</button></p>' +
+    '<div id="w-lupa" hidden><div><button class="penuh" id="lp-kirim-kode" type="button">Kirim kode reset ke email dosen</button></div>' +
+    '<div><label for="lp-kode">Kode reset 6 angka</label><input id="lp-kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p class="ket" id="lp-info" role="status">Klik tombol di atas, lalu buka email yang sudah diatur sebagai email dosen.</p></div>' +
+    kolomSandi('lp-pwd', 'Password baru, minimal 8 karakter', 'new-password') +
+    '<button class="utama penuh" id="lp-go" type="button" style="margin-top:8px">Reset password & masuk</button></div>' +
     '<div class="kotak merah" id="err" role="alert">' + esc(typeof teks === 'string' ? teks : '') + '</div><div class="row"><button class="utama" id="go">Masuk</button><button id="balik">Kembali</button></div></div>', 'sempit');
-  masukEnter('go');
+  masukEnter('go'); pasangMata();
+  $('lp-buka').onclick = function () { $('w-lupa').hidden = !$('w-lupa').hidden; };
+  $('lp-kode').oninput = function () { this.value = this.value.replace(/\D/g, ''); };
+  ['lp-kode', 'lp-pwd'].forEach(function (id) { $(id).onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('lp-go').click(); } }; });
+  $('lp-kirim-kode').onclick = async function () {
+    galat('err');
+    var r = await kirim(this, { type: 'admin_kirim_kode_lupa' });
+    if (!r.ok) return galat('err', pesan(r));
+    $('lp-info').textContent = 'Kode dikirim ke email dosen. Berlaku 10 menit. Kalau belum masuk, periksa folder Spam.';
+    $('lp-kode').focus();
+    var tombol = this, sisa = 60; tombol.disabled = true;
+    (function hitung() {
+      tombol.textContent = sisa ? 'Kirim lagi (' + sisa + ')' : 'Kirim kode reset ke email dosen';
+      if (!sisa--) { tombol.disabled = false; return; }
+      if (tombol.isConnected) setTimeout(hitung, 1000);
+    })();
+  };
+  $('lp-go').onclick = async function () {
+    galat('err');
+    var kode = $('lp-kode').value, baru = $('lp-pwd').value;
+    if (kode.length !== 6) return galat('err', 'Masukkan 6 angka kode reset yang dikirim ke email dosen.');
+    if (baru.length < 8) return galat('err', PESAN.password_pendek);
+    var r = await kirim(this, { type: 'admin_reset_pwd_sendiri', kode: kode, baru: baru });
+    if (!r.ok) return galat('err', pesan(r));
+    toast('Password berhasil direset.');
+    D = { token: r.token, tab: 'verifikasi', f: { mk: '', off: '', kat: '' }, urut: '', turun: false, pilih: null, keputusan: {}, gambar: {}, e: null, file: [], tutup: {}, form: null, ulang: null };
+    if (await muatDosen()) layarDosen();
+  };
   $('balik').onclick = awal;
   $('go').onclick = async function () {
     galat('err');
@@ -770,13 +811,20 @@ function layarDosen() {
 }
 
 /* ===== Dosen: verifikasi ===== */
-var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Soal bonus'], ['cek', 'Cek gambar'], ['status', 'Status'], ['respons', 'Respons mhs']];
-// Ringkasan satu pengajuan: apakah poin yang dikirim sama dengan yang terbaca di gambar.
+var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Banyaknya soal bonus yang diajukan'], ['poinDiajukan', 'Poin yang diajukan'], ['cek', 'Cek gambar'], ['status', 'Status'], ['respons', 'Respons mhs']];
+// Ringkasan satu pengajuan: apakah poin yang dikirim sama dengan yang terbaca di gambar, dan apakah ada dugaan gambar sama dengan soal lain.
 function cekGambar(a) {
   var diedit = a.soal.filter(function (s) { return s.terbaca && !cocokBaca(s, s.terbaca); }).length;
   var kosong = a.soal.filter(function (s) { return !s.terbaca; }).length;
-  return diedit ? 'Diedit (' + diedit + ')' : kosong ? 'Tidak terbaca (' + kosong + ')' : 'Sesuai';
+  if (diedit) return 'Diedit (' + diedit + ')';
+  if (kosong) return 'Tidak terbaca (' + kosong + ')';
+  if (a.soal.some(function (s) { return s.dugaanSama; })) return 'Mirip gambar lain';
+  return 'Sesuai';
 }
+// Poin yang akan ditambahkan untuk satu soal kalau disetujui apa adanya: dari gambar kalau pasti terbaca, atau dari yang diajukan mahasiswa.
+function usulPoin(s) { var pasti = s.terbaca && !s.terbaca.bentrok; return pasti ? bulat2(s.terbaca.maks - s.terbaca.didapat) : s.selisih; }
+// Aman disetujui lewat tombol massal: belum diputuskan, dan semua soalnya sudah sesuai bacaan gambar (tidak diedit, tidak ada dugaan gambar sama dengan soal lain).
+function amanMassal(a) { return a.status === 'Menunggu' && a.cek === 'Sesuai'; }
 // Ringkasan tanggapan mahasiswa atas soal yang sudah diputuskan: belum ditanggapi, minta ditinjau ulang, atau sudah diterima.
 function cekRespons(a) {
   var terkunci = a.soal.filter(function (s) { return s.terkunci; }), revisi = terkunci.filter(function (s) { return s.respons === 'Revisi'; }).length;
@@ -804,25 +852,51 @@ function panelVerifikasi() {
   gambarDaftar(); gambarExport();
 }
 function gambarDaftar() {
+  D.pilihMassal = D.pilihMassal || {};
   var f = D.f, l = D.data.ajuan.filter(function (a) { return (!f.mk || a.label === f.mk) && (!f.off || a.off === f.off) && (!f.kat || a.kategori === f.kat); });
-  l.forEach(function (a) { a.jumlah = a.soal.length; a.cek = cekGambar(a); a.respons = cekRespons(a); });
+  l.forEach(function (a) { a.jumlah = a.soal.length; a.cek = cekGambar(a); a.respons = cekRespons(a); a.poinDiajukan = bulat2(a.soal.reduce(function (jml, s) { return jml + usulPoin(s); }, 0)); });
   if (D.urut) l.sort(function (x, y) { var p = x[D.urut], q = y[D.urut]; return (typeof p === 'number' ? p - q : p.localeCompare(q, 'id')) * (D.turun ? -1 : 1); });
   else if (D.turun) l.reverse();
   if (!l.some(function (a) { return a.id === D.pilih; })) D.pilih = l.length ? l[0].id : null;
+  var aman = l.filter(amanMassal), terpilih = aman.filter(function (a) { return D.pilihMassal[a.id]; });
   $('p-daftar').innerHTML = '<h2>Verifikasi sanggahan</h2><div class="row bawah filter">' + filterHtml('f', f) +
     '<div><label for="f-urut">Urutkan menurut</label><select id="f-urut"><option value="">Waktu masuk</option>' + KOLOM.map(function (k) { return '<option value="' + k[0] + '"' + (D.urut === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
     '<button id="f-arah">' + (D.turun ? '↓ Turun' : '↑ Naik') + '</button><p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi, ' + l.filter(function (a) { return /^Perlu/.test(a.respons); }).length + ' perlu ditinjau ulang, ' + l.filter(function (a) { return a.cek !== 'Sesuai'; }).length + ' perlu dicek gambarnya</p></div>' +
-    (l.length ? '<div class="tbl"><table class="pilih"><thead><tr>' + KOLOM.map(function (k) {
+    (aman.length ? '<div class="row sp"><span class="ket">' + aman.length + ' pengajuan sudah sesuai bacaan gambar dan aman disetujui langsung.</span><button id="setuju-massal"' + (terpilih.length ? '' : ' disabled') + '>Setujui yang dipilih (' + terpilih.length + ')</button></div>' : '') +
+    (l.length ? '<div class="tbl"><table class="pilih"><thead><tr><th scope="col">' + (aman.length ? '<input type="checkbox" id="pilih-semua" aria-label="Pilih semua yang aman disetujui"' + (terpilih.length && terpilih.length === aman.length ? ' checked' : '') + '>' : '') + '</th>' + KOLOM.map(function (k) {
       var ini = D.urut === k[0];
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : D.turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : D.turun ? '↓' : '↑') + '</span></button></th>';
     }).join('') + '</tr></thead><tbody>' + l.map(function (a) {
-      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : /^Diedit/.test(a.cek) ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td></tr>';
+      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada pengajuan untuk filter ini.</p>');
   pasangFilter('f', f, gambarDaftar);
   $('f-urut').onchange = function () { D.urut = this.value; D.turun = false; gambarDaftar(); $('f-urut').focus(); };
   $('f-arah').onclick = function () { D.turun = !D.turun; gambarDaftar(); $('f-arah').focus(); };
   $('p-daftar').querySelectorAll('[data-urut]').forEach(function (b) { b.onclick = function () { var k = this.dataset.urut; D.turun = D.urut === k && !D.turun; D.urut = k; gambarDaftar(); }; });
   $('p-daftar').querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { D.pilih = this.dataset.id; gambarDaftar(); }; });
+  $('p-daftar').querySelectorAll('.pilih-baris').forEach(function (c) {
+    c.onclick = function (e) { e.stopPropagation(); };
+    c.onchange = function () { D.pilihMassal[this.dataset.pilih] = this.checked; gambarDaftar(); };
+  });
+  var pilihSemua = $('pilih-semua');
+  if (pilihSemua) pilihSemua.onchange = function () { var centang = this.checked; aman.forEach(function (a) { D.pilihMassal[a.id] = centang; }); gambarDaftar(); };
+  var btnMassal = $('setuju-massal');
+  if (btnMassal) btnMassal.onclick = async function () {
+    var pilih = aman.filter(function (a) { return D.pilihMassal[a.id]; });
+    if (!pilih.length) return;
+    this.disabled = true;
+    var sukses = 0, gagal = 0;
+    for (var i = 0; i < pilih.length; i++) {
+      var a = pilih[i], bisaPoin = a.soal[0].poin !== undefined;
+      var soal = a.soal.map(function (s) { var p = usulPoin(s); return { id: s.id, setuju: p !== 0, catatan: s.catatan, poin: p !== 0 && bisaPoin ? p : undefined }; });
+      this.textContent = 'Memproses (' + (i + 1) + '/' + pilih.length + ')…';
+      var r = await aksiDosen(null, { type: 'admin_putusan', id: a.id, versi: a.versi, soal: soal });
+      if (r && r.ok) { a.status = r.status; a.poin = r.poin; a.versi = r.versi; a.soal.forEach(function (s, j) { s.setuju = soal[j].setuju; s.catatan = soal[j].catatan; if (bisaPoin) s.poin = soal[j].setuju ? soal[j].poin : 0; }); delete D.pilihMassal[a.id]; sukses++; }
+      else gagal++;
+    }
+    toast(sukses + ' pengajuan disetujui' + (gagal ? ', ' + gagal + ' gagal (data mungkin sudah berubah, muat ulang data lalu coba lagi)' : '') + '.');
+    gambarDaftar(); gambarExport();
+  };
   gambarDetail();
 }
 function gambarDetail() {
@@ -1136,7 +1210,8 @@ async function bacaXlsx(file) {
 /* ===== Dosen: PIN dan password ===== */
 function panelAkun() {
   $('panel').innerHTML = '<div class="card" style="max-width:520px"><h2>Reset PIN mahasiswa</h2><p class="ket">Mahasiswa mendaftar ulang lewat "Pertama kali". Pengajuannya tidak hilang.</p><div class="row"><input id="r-nim" aria-label="NIM" placeholder="NIM 12 digit" inputmode="numeric" maxlength="12" style="flex:1"><button id="r-go">Reset PIN</button></div><div class="kotak merah" id="r-err" role="alert"></div></div>' +
-    '<div class="card" style="max-width:520px"><h2>Ganti password dosen</h2><div><label for="g-lama">Password lama</label><input id="g-lama" type="password" autocomplete="current-password"></div><div><label for="g-baru">Password baru, minimal 8 karakter</label><input id="g-baru" type="password" autocomplete="new-password"></div><div><label for="g-baru2">Ulangi password baru</label><input id="g-baru2" type="password" autocomplete="new-password"></div><div class="kotak merah" id="g-err" role="alert"></div><div><button id="g-go">Ganti password</button></div></div>';
+    '<div class="card" style="max-width:520px"><h2>Ganti password dosen</h2>' + kolomSandi('g-lama', 'Password lama', 'current-password') + kolomSandi('g-baru', 'Password baru, minimal 8 karakter', 'new-password') + kolomSandi('g-baru2', 'Ulangi password baru', 'new-password') + '<div class="kotak merah" id="g-err" role="alert"></div><div><button id="g-go">Ganti password</button></div></div>';
+  pasangMata();
   $('r-nim').oninput = hanyaNim;
   $('r-go').onclick = async function () {
     galat('r-err');
