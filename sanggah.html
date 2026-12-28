@@ -568,9 +568,11 @@ function layarForm(kabar) {
     (k.buka && a.status === 'Menunggu' ? '<button id="batal-pengajuan" class="btn-merah">Batalkan seluruh pengajuan ' + M.kategori + '</button>' : '') + '</div>';
   if (k.buka) {
     h += '<div class="card"><div><label for="jml">Berapa soal bonus yang ingin Anda sanggah di ' + M.kategori + '?</label><input id="jml" type="number" min="1" max="' + MAKS_SOAL + '" step="1" style="max-width:120px"><p class="ket">Soal bonus yang sudah mendapat poin penuh tidak perlu dimasukkan. Nomor soal tidak perlu disebutkan karena soal diacak per mahasiswa.</p></div>' +
-      '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, status soal (misalnya "Salah" atau "Belum dijawab"), tulisan poinnya, isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar. Kalau poin tidak terbaca, Anda harus mengupload ulang gambar yang lebih jelas.</div></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
+      '<div class="kotak biru"><b>Petunjuk screenshot.</b> Pastikan nomor soal, status soal (misalnya "Salah" atau "Belum dijawab"), tulisan poinnya, isi soal, dan jawaban Anda terlihat jelas dan tidak terpotong. Poin akan terisi otomatis dari gambar. Kalau poin tidak terbaca, Anda harus mengupload ulang gambar yang lebih jelas.</div>' +
+      (perluResponsDiSini() ? '<div class="kotak kuning row sp" style="align-items:center;flex-wrap:wrap;gap:8px"><span>Tanggapi dulu semua soal yang sudah diputuskan dosen di bawah (ajukan revisi atau terima keputusan) sebelum menambah soal baru.</span><button id="terima-semua" class="btn-hijau">Terima Semua Keputusan</button></div>' : '') +
+      '</div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>' +
       '<div class="kotak merah" id="err" role="alert"></div><div class="kotak hijau" role="status">' + esc(kabar) + '</div>' +
-      (perluResponsDiSini() ? '<div class="kotak kuning">Tanggapi dulu semua soal yang sudah diputuskan dosen di atas (ajukan revisi atau terima keputusan) sebelum menambah soal baru.</div>' : '') +
+      (perluResponsDiSini() ? '<div class="kotak kuning row sp" style="align-items:center;flex-wrap:wrap;gap:8px"><span>Tanggapi dulu semua soal yang sudah diputuskan dosen di atas (ajukan revisi atau terima keputusan) sebelum menambah soal baru.</span><button id="terima-semua2" class="btn-hijau">Terima Semua Keputusan</button></div>' : '') +
       '<div class="card" style="background:var(--muda);border-color:var(--biru)"><div class="row sp"><div><span class="ket">Total selisih poin bonus</span><div id="total" style="font-size:26px;font-weight:700;color:var(--biru)"></div></div><button class="utama" id="go"' + (perluResponsDiSini() ? ' disabled' : '') + '>' + (a ? 'Perbarui pengajuan' : 'Kirim pengajuan') + '</button></div></div>' +
       '<p class="ket" style="text-align:center">Anda bisa memperbarui pengajuan selama masa sanggah kalau menemukan soal bonus lain.</p>';
   } else if (a) h += '<div class="kotak merah" id="err" role="alert"></div><div id="daftar-soal" style="display:flex;flex-direction:column;gap:16px"></div>';
@@ -586,6 +588,21 @@ function layarForm(kabar) {
     M.data = r;
     M.kelas = Math.max(0, r.kelas.findIndex(function (x) { return x.mk === k.mk && x.periode === k.periode; }));
     layarForm('Pengajuan ' + M.kategori + ' dibatalkan.');
+  };
+  // Dua tombol (atas & bawah daftar soal) supaya tidak perlu scroll bolak-balik kalau soalnya banyak.
+  if ($('terima-semua')) $('terima-semua').onclick = $('terima-semua2').onclick = async function () {
+    var l = draf().filter(function (s) { return s.terkunci && s.respons === ''; });
+    if (!l.length) return;
+    if (!confirm('Yakin menerima SEMUA keputusan (' + l.length + ' soal) di ' + M.kategori + ' ini sekaligus? Setelah diterima, Anda tidak bisa lagi mengajukan permohonan revisi untuk soal-soal ini.')) return;
+    galat('err');
+    var tombol = [$('terima-semua'), $('terima-semua2')];
+    tombol.forEach(function (b) { b.disabled = true; b.textContent = 'Memproses ' + l.length + ' soal…'; });
+    var gagal = 0;
+    for (var i = 0; i < l.length; i++) {
+      var r = await kirim(null, { type: 'terima_keputusan', token: M.token, id: l[i].id });
+      if (r.ok) tandaiRespons(l[i].id, { respons: 'Terima' }); else gagal++;
+    }
+    layarForm(gagal ? (l.length - gagal) + ' dari ' + l.length + ' keputusan diterima, ' + gagal + ' gagal (coba lagi).' : 'Semua keputusan (' + l.length + ') diterima.');
   };
   if (k.buka) {
     $('jml').value = draf().length;
@@ -984,12 +1001,13 @@ function gambarDetail() {
         (bisaPoin ? '<label for="p' + i + '">Poin disetujui</label><input id="p' + i + '" data-poin inputmode="decimal" maxlength="6" autocomplete="off" placeholder="Membaca gambar…" value="' + esc(kep[i].poin === null ? '' : kep[i].poin) + '"' + nonaktif + '><p class="ket" data-asal role="status"></p>' : '') +
         '<label class="row" style="min-height:44px;margin:0;color:var(--teks);font-size:14px"><input type="checkbox"' + (kep[i].setuju ? ' checked' : '') + nonaktif + '> Setujui soal ini</label>' +
         '<label for="c' + i + '">Catatan dosen untuk soal ini</label><textarea id="c' + i + '" rows="2" maxlength="500"' + nonaktif + '>' + esc(kep[i].catatan) + '</textarea>' + riwayatHtml(s.riwayat) + '</div></div>';
-    }).join('') + '</div><div class="kotak merah" id="d-err" role="alert"></div><div class="row sp" style="border-top:1px solid var(--garis);padding-top:14px"><span id="d-total"></span><div class="row"><span class="ket" id="d-info" role="status"></span><button class="utama" id="d-simpan"></button></div></div></div>';
+    }).join('') + '</div><div class="kotak merah" id="d-err" role="alert"></div><div class="row sp" style="border-top:1px solid var(--garis);padding-top:14px"><span id="d-total"></span><div class="row" style="gap:8px"><button id="semua2">Setuju semua</button><span class="ket" id="d-info" role="status"></span><button class="utama" id="d-simpan"></button></div></div></div>';
   function ringkas() {
     var setuju = 0, semua = 0;
     a.soal.forEach(function (s, i) { semua += s.selisih; if (kep[i].setuju) setuju += angka(kep[i].poin) || 0; });
     $('d-total').innerHTML = 'Poin disetujui: <b style="color:var(--biru);font-size:18px">+' + teksPoin(bulat2(setuju)) + '</b> dari +' + teksPoin(bulat2(semua)) + ' yang diajukan';
-    $('semua').disabled = kep.some(function (k) { return k.poin === null; });
+    var tunggu = kep.some(function (k) { return k.poin === null; });
+    $('semua').disabled = $('semua2').disabled = tunggu;
     $('d-info').textContent = D.keputusan[a.id] ? 'Ada perubahan yang belum disimpan' : a.status === 'Menunggu' ? 'Belum diputuskan' : 'Keputusan tersimpan';
     $('d-simpan').textContent = kep.some(function (k) { return k.setuju; }) ? 'Simpan keputusan' : 'Simpan dan tolak semua';
   }
@@ -1009,7 +1027,8 @@ function gambarDetail() {
       kartu.querySelector('[data-perbaiki-ket]').hidden = false;
     };
   });
-  $('semua').onclick = function () {
+  // Dua tombol (atas & bawah kartu) supaya tidak perlu scroll bolak-balik untuk "Setuju semua" lalu "Simpan keputusan".
+  $('semua').onclick = $('semua2').onclick = function () {
     kep.forEach(function (k, i) { if (a.soal[i].respons === 'Terima' && !dibuka[i]) return; k.setuju = angka(k.poin) !== 0; });      // soal tanpa tambahan poin tidak ikut disetujui, soal yang sudah diterima mahasiswa dan belum "Perbaiki" tidak diubah
     w.querySelectorAll('[data-i] [type=checkbox]').forEach(function (c, i) { c.checked = kep[i].setuju; });
     catat();
