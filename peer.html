@@ -19,10 +19,16 @@ h2{font-size:17px;margin:0 0 8px}
 label{display:block;font-size:13px;color:var(--abu);margin:10px 0 4px}
 input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--garis);border-radius:8px;font:inherit;background:#fff}
 textarea{resize:vertical}
-button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--garis);background:#fff;cursor:pointer}
-button.utama{background:var(--biru);color:#fff;border-color:var(--biru)}
-button.bahaya{color:var(--bahaya);border-color:var(--bahaya)}
-button.kecil{padding:5px 9px;font-size:12px}
+button{font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;border:1px solid var(--garis);background:#fff;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.08);transition:transform .08s,box-shadow .08s;transform:translateY(0)}
+button:hover{filter:brightness(0.97)}
+button:active{transform:translateY(2px);box-shadow:0 0 0 rgba(0,0,0,.08)}
+button.utama{background:linear-gradient(180deg,#1348ad,var(--biru));color:#fff;border-color:#092a63;box-shadow:0 3px 0 #092a63}
+button.utama:active{box-shadow:0 0 0 #092a63}
+button.bahaya{background:linear-gradient(180deg,#c73a30,var(--bahaya));color:#fff;border-color:#7a160f;box-shadow:0 3px 0 #7a160f}
+button.bahaya:active{box-shadow:0 0 0 #7a160f}
+button.kecil{padding:5px 9px;font-size:12px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+button.kecil:active{box-shadow:0 0 0 rgba(0,0,0,.08)}
+button:disabled{filter:grayscale(.3) brightness(1.05);cursor:not-allowed;box-shadow:none;transform:translateY(0)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sp{justify-content:space-between}
 .bd{font-size:12px;padding:2px 8px;border-radius:8px;background:#eceff5;color:var(--abu);white-space:nowrap}
@@ -45,7 +51,8 @@ th.srt:hover{color:var(--teks)}
 .hid{display:none}
 .pinwrap{position:relative}
 .pinwrap input{padding-right:40px}
-.pinwrap button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border:none;background:transparent;color:var(--abu)}
+.pinwrap button{position:absolute;right:4px;top:4px;bottom:4px;padding:0 10px;border:none;background:transparent;color:var(--abu);box-shadow:none;font-weight:400}
+.pinwrap button:active{transform:none}
 .filterbar input{padding:5px 7px;font-size:12px;margin-top:2px}
 .rosbaris{border:1px solid var(--garis);border-radius:8px;padding:8px;margin-bottom:8px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:10;font-size:14px}
@@ -119,11 +126,9 @@ th.srt:hover{color:var(--teks)}
 
 <section id="s-lupa" class="hid">
   <div class="card"><h2>Lupa password dosen</h2>
-    <p class="ket">Isi data identitas sesuai yang tersimpan di server. Password lama tidak ditampilkan; Anda akan membuat password baru.</p>
-    <label for="p-nama">Nama lengkap</label><input id="p-nama" autocomplete="off">
-    <label for="p-nip">NIP</label><input id="p-nip" autocomplete="off">
-    <label for="p-email">Email</label><input id="p-email" type="email" autocomplete="off">
-    <label for="p-hp">No. HP</label><input id="p-hp" inputmode="tel" autocomplete="off">
+    <p class="ket">Kode 6 angka dikirim ke email dosen yang tersimpan di server. Password lama tidak ditampilkan; Anda akan membuat password baru.</p>
+    <label for="p-kode">Kode reset</label>
+    <div class="row"><input id="p-kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="flex:1"><button type="button" class="kecil" id="p-kirim">Kirim kode</button></div>
     <div id="w-baru" class="hid">
       <label for="p-b1">Password baru (minimal 8 karakter)</label><input id="p-b1" type="password" autocomplete="new-password">
       <label for="p-b2">Ulangi password baru</label><input id="p-b2" type="password" autocomplete="new-password">
@@ -173,7 +178,7 @@ th.srt:hover{color:var(--teks)}
     </div>
     <div class="tbl" style="margin-top:10px"><table><thead><tr>
       <th class="srt" data-k="kelompok">Kel</th><th class="srt" data-k="nim">NIM</th><th class="srt" data-k="nama">Nama</th>
-      <th>Penilai</th><th class="srt" data-k="rata">Rata-rata</th><th class="srt" data-k="lengkap">Status</th>
+      <th>Penilai</th><th class="srt" data-k="rata">Rata-rata</th><th class="srt" data-k="lengkap">Status</th><th>Riwayat</th>
     </tr></thead><tbody id="r-body"></tbody></table></div>
     <h2 style="margin-top:16px">Komentar (hanya terlihat oleh dosen)</h2><div class="tbl"><table><thead><tr><th>Dari</th><th>Kepada</th><th>Nilai</th><th>Alasan</th></tr></thead><tbody id="r-kom"></tbody></table></div>
   </div>
@@ -193,6 +198,7 @@ th.srt:hover{color:var(--teks)}
 </main>
 
 <div class="modal" id="m"><div class="card"><h2 id="m-judul"></h2><p id="m-isi" style="margin:0 0 14px"></p><div class="row" style="justify-content:flex-end"><button id="m-no">Periksa lagi</button><button class="utama" id="m-yes">Ya, simpan</button></div></div></div>
+<div class="modal" id="mh"><div class="card" style="max-width:540px"><h2>Riwayat perubahan nilai</h2><p class="ket" id="mh-ket" style="margin-bottom:8px"></p><div class="tbl" id="mh-isi"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button id="mh-tutup">Tutup</button></div></div></div>
 <div id="toast"></div>
 
 <script>
@@ -211,7 +217,7 @@ var PESAN = {
   tidak_boleh_diri_sendiri:'Tidak dapat menilai diri sendiri.', bukan_rekan_sekelompok:'Hanya rekan satu kelompok yang dapat dinilai.',
   nilai_tidak_valid:'Nilai harus bilangan bulat 0 sampai 85.', komentar_pendek:'Alasan minimal 20 karakter.', komentar_panjang:'Alasan maksimal 500 karakter.',
   password_salah:'Password salah.', password_lama_salah:'Password lama salah.', password_pendek:'Password baru minimal 8 karakter.',
-  identitas_salah:'Data identitas tidak cocok.', identitas_belum_diatur:'Data identitas dosen belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.',
+  email_dosen_belum_diatur:'Email dosen (peer_id_email) belum diatur di Script Properties server.', token_habis:'Waktu verifikasi habis (5 menit). Ulangi dari awal.', belum_diatur:'Password dosen belum diatur di Apps Script.', nim_tidak_ditemukan_admin:'NIM tidak ditemukan.',
   nama_tidak_cocok:'Nama tidak sesuai data yang terdaftar.', hp_format:'No. WhatsApp harus diawali 08 dan hanya berisi angka.',
   mk_tidak_ditemukan:'Mata kuliah belum pernah dibuka.', tahun_ajaran_wajib:'Isi Tahun Ajaran.', semester_tidak_valid:'Pilih semester.',
   roster_kosong:'Belum ada file roster yang diproses.', roster_terlalu_banyak_file:'Maksimal 8 file sekaligus.', parameter_tidak_valid:'Offering/tugas tidak valid untuk mata kuliah ini.',
@@ -233,7 +239,9 @@ var tt=null; function toast(t){ var e=$('toast'); e.textContent=t; e.style.displ
 async function api(body){
   try{
     var res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) });
-    return await res.json();
+    var j = await res.json();
+    if(j.reason==='tunggu') PESAN.tunggu='Terlalu banyak PIN salah. Coba lagi dalam '+j.detik+' detik, atau klik "Lupa PIN?".';
+    return j;
   }catch(e){ return { ok:false, reason:'jaringan' }; }
 }
 PESAN.jaringan = 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.';
@@ -440,10 +448,16 @@ $('a-go').onclick=async function(){
 };
 $('a-lupa').onclick=function(e){ e.preventDefault(); tampil('s-lupa'); };
 $('p-back').onclick=function(){ $('w-baru').classList.add('hid'); S.fp=null; $('p-go').textContent='Verifikasi'; tampil('s-dlogin'); };
+$('p-kirim').onclick=async function(){
+  var e=$('p-err'); e.textContent=''; this.disabled=true;
+  var r=await api({type:'admin_lupa_kirim'}); this.disabled=false;
+  if(!r.ok) return e.textContent=pesan(r.reason);
+  toast('Kode dikirim ke email dosen.');
+};
 $('p-go').onclick=async function(){
   var e=$('p-err'); e.textContent=''; this.disabled=true;
   if(!S.fp){
-    var r=await api({type:'admin_lupa_verif',nama:$('p-nama').value,nip:$('p-nip').value,email:$('p-email').value,hp:$('p-hp').value});
+    var r=await api({type:'admin_lupa_verif',kode:$('p-kode').value});
     this.disabled=false;
     if(!r.ok) return e.textContent=pesan(r.reason);
     S.fp=r.token; $('w-baru').classList.remove('hid'); this.textContent='Simpan password baru'; return;
@@ -451,7 +465,7 @@ $('p-go').onclick=async function(){
   if($('p-b1').value!==$('p-b2').value){ this.disabled=false; return e.textContent='Kedua password baru tidak sama.'; }
   var x=await api({type:'admin_lupa_set',token:S.fp,password_baru:$('p-b1').value}); this.disabled=false;
   if(!x.ok){ if(x.reason==='token_habis'){ S.fp=null; $('w-baru').classList.add('hid'); this.textContent='Verifikasi'; } return e.textContent=pesan(x.reason); }
-  S.fp=null; ['p-nama','p-nip','p-email','p-hp','p-b1','p-b2'].forEach(function(i){$(i).value='';}); $('w-baru').classList.add('hid'); this.textContent='Verifikasi';
+  S.fp=null; ['p-kode','p-b1','p-b2'].forEach(function(i){$(i).value='';}); $('w-baru').classList.add('hid'); this.textContent='Verifikasi';
   toast('Password diganti. Silakan masuk.'); tampil('s-dlogin');
 };
 $('g-go').onclick=async function(){
@@ -576,9 +590,27 @@ function gambarLaporan(){
   }
   $('r-body').innerHTML=baris.map(function(b){
     var p=b.penilai.map(function(x){return esc(x.nama)+': <b>'+esc(x.nilai)+'</b>';}).join('<br>')||'—';
-    return '<tr><td>'+b.kelompok+'</td><td>'+esc(b.nim)+'</td><td>'+esc(b.nama)+'</td><td>'+p+'</td><td>'+(b.rata===null?'—':esc(b.rata))+'</td><td><span class="bd '+(b.lengkap?'ok':'wr')+'">'+(b.lengkap?'Lengkap':'Belum lengkap')+'</span></td></tr>';
-  }).join('') || '<tr><td colspan="6">Tidak ada data yang cocok dengan filter.</td></tr>';
+    return '<tr><td>'+b.kelompok+'</td><td>'+esc(b.nim)+'</td><td>'+esc(b.nama)+'</td><td>'+p+'</td><td>'+(b.rata===null?'—':esc(b.rata))+'</td><td><span class="bd '+(b.lengkap?'ok':'wr')+'">'+(b.lengkap?'Lengkap':'Belum lengkap')+'</span></td>'
+      +'<td><button class="kecil riwayat-btn" data-nim="'+esc(b.nim)+'" data-nama="'+esc(b.nama)+'">Riwayat</button></td></tr>';
+  }).join('') || '<tr><td colspan="7">Tidak ada data yang cocok dengan filter.</td></tr>';
 }
+$('r-body').addEventListener('click', function(e){
+  var btn=e.target.closest('.riwayat-btn'); if(!btn) return;
+  bukaRiwayat(btn.dataset.nim, btn.dataset.nama);
+});
+async function bukaRiwayat(nim, nama){
+  var mk=$('x-mk').value, off=$('r-off').value, tugas=$('r-tugas').value;
+  var r=await api({type:'admin_riwayat', token:S.admin, mk:mk, offering:off, tugas:tugas, nim_dinilai:nim});
+  if(!r.ok) return toast(pesan(r.reason));
+  $('mh-ket').textContent='Riwayat perubahan nilai yang diterima '+nama+' (NIM '+nim+') untuk tugas ini. Submit pertama tidak tercatat di sini, hanya perubahan lewat "Perbarui nilai".';
+  $('mh-isi').innerHTML = r.riwayat.length
+    ? '<table><thead><tr><th>Penilai</th><th>Nilai lama</th><th>Nilai baru</th><th>Waktu</th></tr></thead><tbody>'
+      + r.riwayat.map(function(x){ return '<tr><td>'+esc(x.penilai)+'</td><td>'+esc(x.nilaiLama)+'</td><td>'+esc(x.nilaiBaru)+'</td><td>'+esc(x.waktu)+'</td></tr>'; }).join('')
+      + '</tbody></table>'
+    : '<p class="ket">Belum pernah ada perubahan nilai untuk mahasiswa ini pada tugas ini.</p>';
+  $('mh').classList.add('on');
+}
+$('mh-tutup').onclick=function(){ $('mh').classList.remove('on'); };
 ['f-kel','f-nim','f-nama'].forEach(function(id){ $(id).oninput=function(){ if(S.laporanBaris.length) gambarLaporan(); }; });
 $('f-status').onchange=function(){ if(S.laporanBaris.length) gambarLaporan(); };
 document.querySelectorAll('th.srt').forEach(function(th){
