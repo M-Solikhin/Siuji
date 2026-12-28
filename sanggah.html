@@ -13,7 +13,10 @@ header>div{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:12
 .logo{width:38px;height:38px;border-radius:50%;background:#fff;color:var(--biru);display:flex;align-items:center;justify-content:center;font-weight:700}
 h1{font-size:16px;margin:0;font-weight:600}
 h1 small{opacity:.9;display:block;font-weight:400;font-size:13px}
-#identitas{margin-left:auto;font-weight:600}
+.kanan{margin-left:auto;text-align:right;display:flex;flex-direction:column;gap:2px;line-height:1.3}
+#identitas{font-weight:600}
+#jam,#sub-identitas{font-size:12px;opacity:.85}
+#jam{font-variant-numeric:tabular-nums}
 main{margin:0 auto;padding:20px 16px 60px;max-width:760px;display:flex;flex-direction:column;gap:16px}
 main.sempit{max-width:452px}
 main.lebar{max-width:1200px}
@@ -95,7 +98,7 @@ td.poin{background:var(--muda)}
 </style>
 </head>
 <body>
-<header><div><div class="logo">UM</div><h1>Sanggah Nilai Bonus<small id="periode">Universitas Negeri Malang</small></h1><span id="identitas"></span><button id="keluar" hidden>Keluar</button></div></header>
+<header><div><div class="logo">UM</div><h1>Sanggah Nilai Bonus<small id="periode">Universitas Negeri Malang</small></h1><div class="kanan"><span id="jam"></span><span id="identitas"></span><span id="sub-identitas"></span></div><button id="keluar" hidden>Keluar</button></div></header>
 <main id="isi" aria-live="off"></main>
 <dialog id="besar" aria-label="Screenshot diperbesar"><img alt="Screenshot soal bonus"><button>Tutup</button></dialog>
 <div id="toast" role="status" hidden></div>
@@ -183,10 +186,20 @@ function waktuID(ms) {
   return s.slice(8, 10) + ' ' + b[Number(s.slice(5, 7)) - 1] + ' ' + s.slice(0, 4) + ' ' + s.slice(11);
 }
 function teksPeriode(p) { var b = p.split(' '); return 'Semester ' + b[0] + ', Tahun Ajaran ' + b[1]; }
-function header(periode, identitas) {
+function jamSekarang() {
+  var d = new Date(Date.now() + 7 * 3600000), p = function (n) { return String(n).padStart(2, '0'); };
+  var b = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return p(d.getUTCDate()) + ' ' + b[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + ' WIB';
+}
+var jamTimer;
+function header(periode, identitas, sub) {
   $('periode').textContent = periode ? teksPeriode(periode) : 'Universitas Negeri Malang';
   $('identitas').textContent = identitas || '';
+  $('sub-identitas').textContent = sub || '';
   $('keluar').hidden = !identitas;
+  // Jam berjalan selalu tampil di header (elemen di luar #isi, tidak ikut diganti tampil()) supaya tanggal & waktu
+  // pengambilan screenshot bisa diketahui — timer dipasang sekali saja, bukan tiap kali header() dipanggil.
+  if (!jamTimer) { $('jam').textContent = jamSekarang(); jamTimer = setInterval(function () { $('jam').textContent = jamSekarang(); }, 1000); }
 }
 function kolomMata(id, kata) {
   return '<button type="button" data-mata="' + kata + '" aria-label="Tampilkan ' + kata + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="coret" d="M4 20 20 4"/></svg></button>';
@@ -555,7 +568,7 @@ function infoBaca(s) {
 function layarForm(kabar) {
   var d = M.data, k = d.kelas[M.kelas];
   if (!k) { header('', d.nama + ' · ' + d.nim); return tampil('<div class="card"><p>NIM Anda tidak ada di roster kelas mana pun saat ini. Hubungi dosen Anda.</p></div>'); }
-  header(k.periode, d.nama + ' · ' + d.nim);
+  header(k.periode, d.nama + ' · ' + d.nim, k.mk + ', offering ' + k.offering + ' · ' + teksPeriode(k.periode));
   var a = k.ajuan[M.kategori], label = d.kelas.map(function (x) { return x.mk + ', offering ' + x.offering + (d.kelas.some(function (y) { return y !== x && y.mk === x.mk; }) ? ' (' + x.periode + ')' : ''); });
   var h = '<div class="card"><div><span class="lbl">Mata kuliah dan offering</span>' +
     (d.kelas.length > 1 ? '<select id="kelas" aria-label="Mata kuliah dan offering">' + opsi(label, label[M.kelas]) + '</select>' : '<b style="font-size:16px">' + esc(label[0]) + '</b>') + '</div>' +
@@ -933,13 +946,13 @@ function gambarDaftar() {
   if (!l.some(function (a) { return a.id === D.pilih; })) D.pilih = l.length ? l[0].id : null;
   var aman = l.filter(amanMassal), terpilih = aman.filter(function (a) { return D.pilihMassal[a.id]; });
   $('p-daftar').innerHTML = '<h2>Verifikasi sanggahan</h2><div class="row bawah filter">' + filterHtml('f', f) + tingkatUrutHtml() +
-    '<p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi, ' + l.filter(function (a) { return /^Perlu/.test(a.respons); }).length + ' perlu ditinjau ulang, ' + l.filter(function (a) { return a.cek !== 'Sesuai'; }).length + ' perlu dicek gambarnya</p></div>' +
+    '<p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu' && !a.ulang; }).length + ' menunggu verifikasi, ' + l.filter(function (a) { return a.ulang; }).length + ' diajukan ulang setelah diputuskan, ' + l.filter(function (a) { return /^Perlu/.test(a.respons); }).length + ' perlu ditinjau ulang, ' + l.filter(function (a) { return a.cek !== 'Sesuai'; }).length + ' perlu dicek gambarnya</p></div>' +
     (aman.length ? '<div class="row sp"><span class="ket">' + aman.length + ' pengajuan sudah sesuai bacaan gambar dan aman disetujui langsung.</span><button id="setuju-massal"' + (terpilih.length ? '' : ' disabled') + '>Setujui yang dipilih (' + terpilih.length + ')</button></div>' : '') +
     (l.length ? '<div class="tbl tbl-tinggi"><table class="pilih"><thead><tr><th scope="col">' + (aman.length ? '<input type="checkbox" id="pilih-semua" aria-label="Pilih semua yang aman disetujui"' + (terpilih.length && terpilih.length === aman.length ? ' checked' : '') + '>' : '') + '</th>' + KOLOM.map(function (k) {
       var idx = D.urut.findIndex(function (u) { return u.k === k[0]; }), ini = idx >= 0, turun = ini && D.urut[idx].turun, bertingkat = urutAktif.length > 1;
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + (ini && bertingkat ? ' <sup>' + (idx + 1) + '</sup>' : '') + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : turun ? '↓' : '↑') + '</span></button></th>';
     }).join('') + '</tr></thead><tbody>' + l.map(function (a) {
-      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + esc(a.status) + '</span></td><td>' + (a.status === 'Menunggu' ? '–' : '+' + teksPoin(a.poin)) + '</td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td></tr>';
+      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + (a.ulang && a.status === 'Menunggu' ? 'Diajukan ulang' : esc(a.status)) + '</span></td><td>' + (a.status === 'Menunggu' ? '–' : '+' + teksPoin(a.poin)) + '</td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada pengajuan untuk filter ini.</p>');
   pasangFilter('f', f, gambarDaftar);
   $('p-daftar').querySelectorAll('[data-lvl]').forEach(function (sel) { sel.onchange = function () { var i = +this.dataset.lvl; D.urut = D.urut.slice(0, i); D.urut.push({ k: this.value, turun: false }); gambarDaftar(); }; });
@@ -991,6 +1004,7 @@ function gambarDetail() {
   var dibuka = {};
   var wa = /^08\d+$/.test(a.hp) ? ' · <a href="https://wa.me/62' + a.hp.slice(1) + '" target="_blank" rel="noopener">WA ' + esc(a.hp) + '</a>' : '';
   w.innerHTML = '<div class="card"><div class="row sp"><div><h2>' + esc(a.nama) + ' · ' + esc(a.nim) + ' · ' + esc(a.kategori) + ' · ' + a.soal.length + ' soal bonus</h2><p class="ket">' + esc(a.label) + ' offering ' + esc(a.off) + ' · dikirim ' + esc(a.dikirim) + (a.diperbarui !== a.dikirim ? ' · diperbarui ' + esc(a.diperbarui) : '') + wa + '</p></div><button id="semua">Setuju semua</button></div>' +
+    (a.ulang ? '<div class="kotak kuning">Pengajuan ini sudah pernah Anda putuskan, lalu mahasiswa mengajukan ulang (menambah/mengubah soal) — periksa lagi dengan teliti.</div>' : '') +
     (bisaPoin ? '' : '<div class="kotak kuning">Kolom "Poin disetujui" muncul setelah Apps Script versi terbaru dipasang. Untuk sementara, soal yang dicentang mendapat selisih yang diajukan mahasiswa.</div>') +
     '<div class="periksa">' + a.soal.map(function (s, i) {
       var kunci = s.respons === 'Terima', nonaktif = kunci ? ' disabled' : '';
