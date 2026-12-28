@@ -63,6 +63,9 @@ button.tautan{border:0;background:none;padding:0;min-height:0;color:var(--biru);
 .slot img{width:100%;height:100%;object-fit:contain}
 .pil{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--garis);border-radius:8px;margin:0;font-size:14px;color:var(--teks);cursor:pointer;background:#fff}
 .tbl{overflow-x:auto}
+.tbl-tinggi{max-height:70vh;overflow-y:auto}
+.tbl-tinggi thead th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:0 1px 0 var(--garis)}
+.pilih th button.urut{white-space:normal;max-width:120px;line-height:1.3}
 table{width:100%;min-width:800px;border-collapse:collapse}
 th,td{padding:10px;border-bottom:1px solid var(--garis);text-align:left;vertical-align:middle}
 thead th{color:var(--abu);font-weight:600;font-size:13px}
@@ -863,7 +866,7 @@ function gambarDaftar() {
     '<div><label for="f-urut">Urutkan menurut</label><select id="f-urut"><option value="">Waktu masuk</option>' + KOLOM.map(function (k) { return '<option value="' + k[0] + '"' + (D.urut === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
     '<button id="f-arah">' + (D.turun ? '↓ Turun' : '↑ Naik') + '</button><p class="ket" style="padding-bottom:11px">' + l.length + ' pengajuan, ' + l.filter(function (a) { return a.status === 'Menunggu'; }).length + ' menunggu verifikasi, ' + l.filter(function (a) { return /^Perlu/.test(a.respons); }).length + ' perlu ditinjau ulang, ' + l.filter(function (a) { return a.cek !== 'Sesuai'; }).length + ' perlu dicek gambarnya</p></div>' +
     (aman.length ? '<div class="row sp"><span class="ket">' + aman.length + ' pengajuan sudah sesuai bacaan gambar dan aman disetujui langsung.</span><button id="setuju-massal"' + (terpilih.length ? '' : ' disabled') + '>Setujui yang dipilih (' + terpilih.length + ')</button></div>' : '') +
-    (l.length ? '<div class="tbl"><table class="pilih"><thead><tr><th scope="col">' + (aman.length ? '<input type="checkbox" id="pilih-semua" aria-label="Pilih semua yang aman disetujui"' + (terpilih.length && terpilih.length === aman.length ? ' checked' : '') + '>' : '') + '</th>' + KOLOM.map(function (k) {
+    (l.length ? '<div class="tbl tbl-tinggi"><table class="pilih"><thead><tr><th scope="col">' + (aman.length ? '<input type="checkbox" id="pilih-semua" aria-label="Pilih semua yang aman disetujui"' + (terpilih.length && terpilih.length === aman.length ? ' checked' : '') + '>' : '') + '</th>' + KOLOM.map(function (k) {
       var ini = D.urut === k[0];
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : D.turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : D.turun ? '↓' : '↑') + '</span></button></th>';
     }).join('') + '</tr></thead><tbody>' + l.map(function (a) {
