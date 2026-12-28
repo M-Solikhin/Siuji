@@ -928,16 +928,18 @@ function gambarDaftar() {
   if (btnMassal) btnMassal.onclick = async function () {
     var pilih = aman.filter(function (a) { return D.pilihMassal[a.id]; });
     if (!pilih.length) return;
-    this.disabled = true;
+    this.disabled = true; this.textContent = 'Memproses ' + pilih.length + ' pengajuan…';
+    var soalPerPengajuan = pilih.map(function (a) {
+      var bisaPoin = a.soal[0].poin !== undefined;
+      return a.soal.map(function (s) { var p = usulPoin(s); return { id: s.id, setuju: p !== 0, catatan: s.catatan, poin: p !== 0 && bisaPoin ? p : undefined }; });
+    });
+    var r = await aksiDosen(this, { type: 'admin_putusan_massal', daftar: pilih.map(function (a, i) { return { id: a.id, versi: a.versi, soal: soalPerPengajuan[i] }; }) });
     var sukses = 0, gagal = 0;
-    for (var i = 0; i < pilih.length; i++) {
+    if (r && r.ok) r.hasil.forEach(function (h, i) {
       var a = pilih[i], bisaPoin = a.soal[0].poin !== undefined;
-      var soal = a.soal.map(function (s) { var p = usulPoin(s); return { id: s.id, setuju: p !== 0, catatan: s.catatan, poin: p !== 0 && bisaPoin ? p : undefined }; });
-      this.textContent = 'Memproses (' + (i + 1) + '/' + pilih.length + ')…';
-      var r = await aksiDosen(null, { type: 'admin_putusan', id: a.id, versi: a.versi, soal: soal });
-      if (r && r.ok) { a.status = r.status; a.poin = r.poin; a.versi = r.versi; a.soal.forEach(function (s, j) { s.setuju = soal[j].setuju; s.catatan = soal[j].catatan; if (bisaPoin) s.poin = soal[j].setuju ? soal[j].poin : 0; }); delete D.pilihMassal[a.id]; sukses++; }
+      if (h.ok) { a.status = h.status; a.poin = h.poin; a.versi = h.versi; a.soal.forEach(function (s, j) { s.setuju = soalPerPengajuan[i][j].setuju; s.catatan = soalPerPengajuan[i][j].catatan; if (bisaPoin) s.poin = soalPerPengajuan[i][j].setuju ? soalPerPengajuan[i][j].poin : 0; }); delete D.pilihMassal[a.id]; sukses++; }
       else gagal++;
-    }
+    }); else gagal = pilih.length;
     toast(sukses + ' pengajuan disetujui' + (gagal ? ', ' + gagal + ' gagal (data mungkin sudah berubah, muat ulang data lalu coba lagi)' : '') + '.');
     gambarDaftar(); gambarExport();
   };
