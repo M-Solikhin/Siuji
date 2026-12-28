@@ -82,6 +82,9 @@ th button.urut{border:0;background:none;padding:0;min-height:32px;font-weight:60
 .pilih tbody tr{cursor:pointer}
 .pilih tbody tr:hover{background:var(--bg)}
 .pilih tbody tr.aktif{background:var(--muda)}
+.pilih-baris-tbl tbody tr{cursor:pointer}
+.pilih-baris-tbl tbody tr:hover{background:var(--bg)}
+tbody tr.sorot{background:var(--muda)}
 .angka{text-align:right;font-variant-numeric:tabular-nums}
 td.poin{background:var(--muda)}
 .filter>div{flex:0 1 auto}
@@ -793,6 +796,32 @@ $('keluar').onclick = function () {
 };
 // Browser tidak bisa dicegah sepenuhnya menutup tab/berpindah halaman, hanya menampilkan peringatan bawaan.
 window.addEventListener('beforeunload', function (e) { if (adaYangPerluRespons()) { e.preventDefault(); e.returnValue = ''; } });
+// Navigasi baris dengan panah atas/bawah di tabel verifikasi dan tabel export (Shift+panah menyorot rentang),
+// murni untuk membantu pengecekan manual lintas layar — tidak mengubah data atau memicu aksi apa pun.
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  if (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  var turun = e.key === 'ArrowDown', geser = function (n, i) { return Math.max(0, Math.min(n - 1, i)); };
+  if (D && $('p-daftar') && D.lIds && D.lIds.length) {
+    e.preventDefault();
+    var i = D.lIds.indexOf(D.pilih); if (i < 0) i = turun ? -1 : D.lIds.length;
+    var baru = geser(D.lIds.length, i + (turun ? 1 : -1));
+    if (e.shiftKey) {
+      var a0 = D.anchor || D.pilih || D.lIds[baru], iA = D.lIds.indexOf(a0);
+      D.sorot = {}; if (iA >= 0) for (var k = Math.min(iA, baru); k <= Math.max(iA, baru); k++) D.sorot[D.lIds[k]] = true;
+    } else { D.anchor = D.lIds[baru]; D.sorot = {}; }
+    D.pilih = D.lIds[baru]; gambarDaftar();
+    var tr = document.querySelector('[data-id="' + CSS.escape(D.pilih) + '"]'); if (tr) tr.scrollIntoView({ block: 'nearest' });
+  } else if (D && $('p-export') && D.eBaris && D.eBaris.length) {
+    e.preventDefault();
+    var cur = D.eAnchor === null ? (turun ? -1 : D.eBaris.length) : D.eAnchor;
+    var baru2 = geser(D.eBaris.length, cur + (turun ? 1 : -1));
+    if (e.shiftKey && D.eAnchor !== null) { D.eSorot = {}; for (var k2 = Math.min(D.eAnchor, baru2); k2 <= Math.max(D.eAnchor, baru2); k2++) D.eSorot[k2] = true; }
+    else { D.eAnchor = baru2; D.eSorot = {}; D.eSorot[baru2] = true; }
+    gambarExport();
+    var tr2 = document.querySelector('[data-i="' + baru2 + '"]'); if (tr2) tr2.scrollIntoView({ block: 'nearest' });
+  }
+});
 
 /* ===== Dosen: login ===== */
 var D = null;
@@ -830,7 +859,7 @@ function layarMasukDosen(teks) {
     var r = await kirim(this, { type: 'admin_reset_pwd_sendiri', kode: kode, baru: baru });
     if (!r.ok) return galat('err', pesan(r));
     toast('Password berhasil direset.');
-    D = { token: r.token, tab: 'verifikasi', f: { mk: '', off: '', kat: '' }, urut: [{ k: '', turun: false }], pilih: null, keputusan: {}, gambar: {}, e: null, file: [], tutup: {}, form: null, ulang: null };
+    D = { token: r.token, tab: 'verifikasi', f: { mk: '', off: '', kat: '', ta: '' }, urut: [{ k: '', turun: false }], pilih: null, sorot: {}, anchor: null, keputusan: {}, gambar: {}, e: null, eSorot: {}, eAnchor: null, file: [], tutup: {}, form: null, ulang: null };
     if (await muatDosen()) layarDosen();
   };
   $('balik').onclick = awal;
@@ -838,7 +867,7 @@ function layarMasukDosen(teks) {
     galat('err');
     var r = await kirim(this, { type: 'admin_login', password: $('pwd').value });
     if (!r.ok) return galat('err', pesan(r));
-    D = { token: r.token, tab: 'verifikasi', f: { mk: '', off: '', kat: '' }, urut: [{ k: '', turun: false }], pilih: null, keputusan: {}, gambar: {}, e: null, file: [], tutup: {}, form: null, ulang: null };
+    D = { token: r.token, tab: 'verifikasi', f: { mk: '', off: '', kat: '', ta: '' }, urut: [{ k: '', turun: false }], pilih: null, sorot: {}, anchor: null, keputusan: {}, gambar: {}, e: null, eSorot: {}, eAnchor: null, file: [], tutup: {}, form: null, ulang: null };
     if (await muatDosen()) layarDosen();
   };
 }
@@ -855,10 +884,15 @@ async function muatDosen() {
   // Roster dikelompokkan per kelas. Urutan mahasiswa mengikuti file.
   D.kelas = {};
   r.roster.forEach(function (x) { var k = x.slice(0, 3).join('|'); (D.kelas[k] = D.kelas[k] || { mk: labelMk(x[0], x[1]), off: x[2], kunci: k, mhs: [] }).mhs.push([x[3], x[4]]); });
-  r.ajuan.forEach(function (a) { a.label = labelMk(a.mk, a.periode); });
+  r.ajuan.forEach(function (a) { a.label = labelMk(a.mk, a.periode); a.ta = kodeTA(a.periode); });
   return true;
 }
 function labelMk(mk, periode) { return mk + ' (' + periode + ')'; }
+// Kode singkat tahun ajaran, mis. "Gasal 2026/2027" -> "2627-1" (1 Gasal, 2 Genap, 3 Pendek).
+function kodeTA(periode) {
+  var b = periode.split(' '), thn = b[1].split('/');
+  return thn[0].slice(-2) + thn[1].slice(-2) + '-' + ({ Gasal: 1, Genap: 2, Pendek: 3 }[b[0]] || '?');
+}
 function layarDosen() {
   header('', 'Dosen');
   tampil('<div class="row">' + [['verifikasi', 'Verifikasi dan export'], ['masa', 'Buka masa sanggah'], ['akun', 'PIN dan password']].map(function (t) {
@@ -874,7 +908,7 @@ function layarDosen() {
 }
 
 /* ===== Dosen: verifikasi ===== */
-var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Jml soal bonus'], ['poinDiajukan', 'Poin diajukan'], ['poin', 'Poin disetujui'], ['cek', 'Cek gambar'], ['status', 'Status'], ['respons', 'Respons mhs'], ['hp', 'No. WA']];
+var KOLOM = [['nim', 'NIM'], ['nama', 'Nama'], ['label', 'MK'], ['ta', 'Tahun ajaran'], ['off', 'Offering'], ['kategori', 'Kategori'], ['jumlah', 'Jml soal bonus'], ['poinDiajukan', 'Poin diajukan'], ['poin', 'Poin disetujui'], ['cek', 'Cek gambar'], ['status', 'Status'], ['respons', 'Respons mhs'], ['hp', 'No. WA']];
 function tautanWa(hp) { return '<a href="https://wa.me/62' + hp.slice(1) + '" target="_blank" rel="noopener">' + esc(hp) + '</a>'; }
 // Ringkasan satu pengajuan: apakah poin yang dikirim sama dengan yang terbaca di gambar, dan apakah ada dugaan gambar sama dengan soal lain.
 function cekGambar(a) {
@@ -908,13 +942,16 @@ function filterHtml(id, f) {
   var kelas = Object.values(D.kelas).concat(D.data.ajuan.map(function (a) { return { mk: a.label, off: a.off }; }));
   var mk = unik(kelas.map(function (k) { return k.mk; })).sort();
   var off = unik(kelas.filter(function (k) { return !f.mk || k.mk === f.mk; }).map(function (k) { return k.off; })).sort();
+  var ta = id === 'f' ? unik(D.data.ajuan.map(function (a) { return a.ta; })).sort() : null;
   return '<div><label for="' + id + 'mk">Mata kuliah</label><select id="' + id + 'mk">' + opsi(mk, f.mk, 'Semua MK') + '</select></div>' +
     '<div><label for="' + id + 'off">Offering</label><select id="' + id + 'off">' + opsi(off, f.off, 'Semua offering') + '</select></div>' +
+    (ta ? '<div><label for="' + id + 'ta">Tahun ajaran</label><select id="' + id + 'ta">' + opsi(ta, f.ta, 'Semua tahun ajaran') + '</select></div>' : '') +
     '<div><label for="' + id + 'kat">Kategori</label><select id="' + id + 'kat">' + opsi(['UTS', 'UAS'], f.kat, 'UTS dan UAS') + '</select></div>';
 }
 function pasangFilter(id, f, lanjut) {
   $(id + 'mk').onchange = function () { f.mk = this.value; f.off = ''; lanjut(); };
   $(id + 'off').onchange = function () { f.off = this.value; lanjut(); };
+  if ($(id + 'ta')) $(id + 'ta').onchange = function () { f.ta = this.value; lanjut(); };
   $(id + 'kat').onchange = function () { f.kat = this.value; lanjut(); };
 }
 function panelVerifikasi() {
@@ -940,7 +977,7 @@ function tingkatUrutHtml() {
 }
 function gambarDaftar() {
   D.pilihMassal = D.pilihMassal || {};
-  var f = D.f, l = D.data.ajuan.filter(function (a) { return (!f.mk || a.label === f.mk) && (!f.off || a.off === f.off) && (!f.kat || a.kategori === f.kat); });
+  var f = D.f, l = D.data.ajuan.filter(function (a) { return (!f.mk || a.label === f.mk) && (!f.off || a.off === f.off) && (!f.kat || a.kategori === f.kat) && (!f.ta || a.ta === f.ta); });
   l.forEach(function (a) { a.jumlah = a.soal.length; a.cek = cekGambar(a); a.respons = cekRespons(a); a.poinDiajukan = bulat2(a.soal.reduce(function (jml, s) { return jml + usulPoin(s); }, 0)); });
   var urutAktif = D.urut.filter(function (u) { return u.k; });
   if (urutAktif.length) l.sort(function (x, y) {
@@ -961,13 +998,27 @@ function gambarDaftar() {
       var idx = D.urut.findIndex(function (u) { return u.k === k[0]; }), ini = idx >= 0, turun = ini && D.urut[idx].turun, bertingkat = urutAktif.length > 1;
       return '<th scope="col" aria-sort="' + (!ini ? 'none' : turun ? 'descending' : 'ascending') + '"><button class="urut" data-urut="' + k[0] + '" title="Urutkan">' + k[1] + (ini && bertingkat ? ' <sup>' + (idx + 1) + '</sup>' : '') + '&nbsp;<span aria-hidden="true">' + (!ini ? '↕' : turun ? '↓' : '↑') + '</span></button></th>';
     }).join('') + '</tr></thead><tbody>' + l.map(function (a) {
-      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td>' + (a.status === 'Menunggu' ? '–' : '+' + teksPoin(a.poin)) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + (a.ulang && a.status === 'Menunggu' ? 'Diajukan ulang' : esc(a.status)) + '</span></td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td><td>' + (/^08\d+$/.test(a.hp) ? tautanWa(a.hp) : '') + '</td></tr>';
+      return '<tr data-id="' + esc(a.id) + '" class="' + (a.id === D.pilih ? 'aktif' : D.sorot[a.id] ? 'sorot' : '') + '"><td>' + (amanMassal(a) ? '<input type="checkbox" class="pilih-baris" data-pilih="' + esc(a.id) + '" aria-label="Pilih ' + esc(a.nama) + '"' + (D.pilihMassal[a.id] ? ' checked' : '') + '>' : '') + '</td><td>' + esc(a.nim) + '</td><th scope="row"><button class="tautan">' + esc(a.nama) + '</button></th><td>' + esc(a.label) + '</td><td>' + esc(a.ta) + '</td><td>' + esc(a.off) + '</td><td><span class="bd">' + esc(a.kategori) + '</span></td><td>' + a.jumlah + '</td><td>+' + teksPoin(a.poinDiajukan) + '</td><td>' + (a.status === 'Menunggu' ? '–' : '+' + teksPoin(a.poin)) + '</td><td><span class="bd ' + (a.cek === 'Sesuai' ? 'hijau' : (/^Diedit/.test(a.cek) || a.cek === 'Mirip gambar lain') ? 'merah' : 'kuning') + '">' + a.cek + '</span></td><td><span class="bd ' + kelasStatus(a.status) + '">' + (a.ulang && a.status === 'Menunggu' ? 'Diajukan ulang' : esc(a.status)) + '</span></td><td>' + (/^Perlu/.test(a.respons) ? '<span class="bd merah">' + esc(a.respons) + '</span>' : esc(a.respons)) + '</td><td>' + (/^08\d+$/.test(a.hp) ? tautanWa(a.hp) : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada pengajuan untuk filter ini.</p>');
   pasangFilter('f', f, gambarDaftar);
   $('p-daftar').querySelectorAll('[data-lvl]').forEach(function (sel) { sel.onchange = function () { var i = +this.dataset.lvl; D.urut = D.urut.slice(0, i); D.urut.push({ k: this.value, turun: false }); gambarDaftar(); }; });
   $('p-daftar').querySelectorAll('[data-arah]').forEach(function (b) { b.onclick = function () { var i = +this.dataset.arah; D.urut[i] = D.urut[i] || { k: '', turun: false }; D.urut[i].turun = !D.urut[i].turun; gambarDaftar(); }; });
   $('p-daftar').querySelectorAll('[data-urut]').forEach(function (b) { b.onclick = function () { var k = this.dataset.urut, satuSama = D.urut.length === 1 && D.urut[0].k === k; D.urut = [{ k: k, turun: satuSama && !D.urut[0].turun }]; gambarDaftar(); }; });
-  $('p-daftar').querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { D.pilih = this.dataset.id; gambarDaftar(); }; });
+  // Shift+klik menyorot rentang baris di antara baris aktif sebelumnya dan yang baru diklik, murni untuk
+  // membantu pengecekan manual — tidak mengubah status/keputusan apa pun.
+  D.lIds = l.map(function (a) { return a.id; });      // dipakai navigasi panah supaya tahu urutan baris yang sedang tampil
+  $('p-daftar').querySelectorAll('[data-id]').forEach(function (b) {
+    b.onclick = function (e) {
+      var id = this.dataset.id;
+      if (e.shiftKey && (D.anchor || D.pilih)) {
+        var a0 = D.anchor || D.pilih;
+        var iA = l.findIndex(function (a) { return a.id === a0; }), iB = l.findIndex(function (a) { return a.id === id; });
+        D.sorot = {};
+        if (iA >= 0 && iB >= 0) for (var i = Math.min(iA, iB); i <= Math.max(iA, iB); i++) D.sorot[l[i].id] = true;
+      } else { D.anchor = id; D.sorot = {}; }
+      D.pilih = id; gambarDaftar();
+    };
+  });
   $('p-daftar').querySelectorAll('.pilih-baris').forEach(function (c) {
     c.onclick = function (e) { e.stopPropagation(); };
     c.onchange = function () { D.pilihMassal[this.dataset.pilih] = this.checked; gambarDaftar(); };
@@ -1117,16 +1168,17 @@ async function muatGambar(a, selesaiBaca) {
 /* ===== Dosen: export ===== */
 function gambarExport(kabar, manual) {
   var f = D.e, kelas = Object.values(D.kelas).filter(function (k) { return (!f.mk || k.mk === f.mk) && (!f.off || k.off === f.off); });
-  var kol = f.kat ? [f.kat] : ['UTS', 'UAS'], poin = {}, tunggu = 0, luar = [];
+  var kol = f.kat ? [f.kat] : ['UTS', 'UAS'], poin = {}, tunggu = 0, luar = [], hp = {};
   var ada = {}; kelas.forEach(function (k) { k.mhs.forEach(function (m) { ada[k.mk + m[0]] = true; }); });
   D.data.ajuan.forEach(function (a) {
+    if (a.hp) hp[a.label + a.nim] = a.hp;      // mahasiswa yang belum pernah mengajukan sanggahan sama sekali tidak punya nomor WA di sini
     if ((f.mk && a.label !== f.mk) || kol.indexOf(a.kategori) < 0) return;
     if (!ada[a.label + a.nim]) { if (a.status === 'Disetujui' && (!f.off || a.off === f.off)) luar.push(a.nama + ' (' + a.kategori + ' +' + teksPoin(a.poin) + ')'); return; }
     if (a.status === 'Menunggu') tunggu++;
     if (a.status === 'Disetujui') poin[a.label + a.nim + a.kategori] = a.poin;
   });
   var baris = [];
-  kelas.forEach(function (k) { k.mhs.forEach(function (m, i) { baris.push({ no: i + 1, nim: m[0], nama: m[1], mk: k.mk, off: k.off, p: kol.map(function (x) { return poin[k.mk + m[0] + x] || ''; }) }); }); });
+  kelas.forEach(function (k) { k.mhs.forEach(function (m, i) { baris.push({ no: i + 1, nim: m[0], nama: m[1], mk: k.mk, off: k.off, wa: hp[k.mk + m[0]] || '', p: kol.map(function (x) { return poin[k.mk + m[0] + x] || ''; }) }); }); });
   var pecahan = baris.some(function (b) { return b.p.some(function (p) { return p % 1; }); });
   if (!D.desimal) { try { D.desimal = localStorage.getItem('sanggah_desimal'); } catch (e) { /* penyimpanan diblokir */ } D.desimal = D.desimal || (0.5).toLocaleString().charAt(1); }
   $('p-export').innerHTML = '<div><h2>Export poin bonus ke gradebook</h2><p class="ket">Urutan baris sama dengan roster yang diupload. Mahasiswa tanpa poin disetujui dibiarkan kosong.</p></div><div class="row bawah filter">' + filterHtml('e', f) +
@@ -1136,10 +1188,21 @@ function gambarExport(kabar, manual) {
     (tunggu ? '<div class="kotak kuning">' + tunggu + ' pengajuan di tampilan ini belum diputuskan, jadi poinnya belum masuk ke tabel.</div>' : '') +
     (luar.length ? '<div class="kotak kuning">Punya poin disetujui tetapi tidak ada di file roster terbaru: ' + esc(luar.join(', ')) + '.</div>' : '') +
     '<div class="kotak hijau" role="status">' + esc(kabar) + '</div>' + (manual ? '<div><label for="manual">Browser menolak penyalinan otomatis. Klik kotak ini, lalu tekan Ctrl+A dan Ctrl+C.</label><textarea id="manual" rows="6" readonly>' + esc(manual) + '</textarea></div>' : '') +
-    (baris.length ? '<div class="tbl tbl-tinggi"><table><thead><tr><th>No</th><th>NIM</th><th>Nama</th><th>MK</th><th>Offering</th>' + kol.map(function (k) { return '<th class="angka">' + k + '</th>'; }).join('') + '</tr></thead><tbody>' + baris.map(function (b) {
-      return '<tr><td>' + b.no + '</td><td>' + esc(b.nim) + '</td><th scope="row">' + esc(b.nama) + '</th><td>' + esc(b.mk) + '</td><td>' + esc(b.off) + '</td>' + b.p.map(function (p) { return '<td class="angka poin">' + teksPoin(p) + '</td>'; }).join('') + '</tr>';
+    (baris.length ? '<div class="tbl"><table class="pilih-baris-tbl"><thead><tr><th>MK</th><th>No</th><th>NIM</th><th>Nama</th><th>Offering</th><th>No. WA</th>' + kol.map(function (k) { return '<th class="angka">' + k + '</th>'; }).join('') + '</tr></thead><tbody>' + baris.map(function (b, i) {
+      return '<tr data-i="' + i + '" class="' + (D.eSorot[i] ? 'sorot' : '') + '"><td>' + esc(b.mk) + '</td><td>' + b.no + '</td><td>' + esc(b.nim) + '</td><th scope="row">' + esc(b.nama) + '</th><td>' + esc(b.off) + '</td><td>' + (/^08\d+$/.test(b.wa) ? tautanWa(b.wa) : '') + '</td>' + b.p.map(function (p) { return '<td class="angka poin">' + teksPoin(p) + '</td>'; }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>' : '<p class="ket">Belum ada roster. Upload file roster di "Buka masa sanggah".</p>');
+  D.eBaris = baris;      // dipakai navigasi panah supaya tahu jumlah baris tanpa menghitung ulang
   pasangFilter('e', f, function () { gambarExport(); });
+  // Baris bisa disorot (klik, atau geser dengan Shift+klik/Shift+panah) murni untuk membantu mencocokkan manual
+  // dengan gradebook — tidak memengaruhi data atau aksi apa pun.
+  $('p-export').querySelectorAll('[data-i]').forEach(function (tr) {
+    tr.onclick = function (e) {
+      var i = +this.dataset.i;
+      if (e.shiftKey && D.eAnchor !== null) { D.eSorot = {}; for (var j = Math.min(D.eAnchor, i); j <= Math.max(D.eAnchor, i); j++) D.eSorot[j] = true; }
+      else { D.eAnchor = i; D.eSorot = {}; D.eSorot[i] = true; }
+      gambarExport();
+    };
+  });
   if ($('desimal')) $('desimal').onchange = function () { D.desimal = this.value; try { localStorage.setItem('sanggah_desimal', this.value); } catch (e) { /* tetap berlaku sampai halaman ditutup */ } };
   if ($('salin')) $('salin').onclick = async function () {
     var teks = baris.map(function (b) { return b.p.map(function (p) { return String(p).replace('.', D.desimal); }).join('\t'); }).join('\n');
