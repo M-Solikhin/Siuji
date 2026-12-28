@@ -100,6 +100,7 @@ td.poin{background:var(--muda)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--teks);color:#fff;padding:10px 16px;border-radius:8px;z-index:10;max-width:92vw}
 [hidden]{display:none!important}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <header><div><div class="logo">UM</div><h1>Sanggah Nilai Bonus<small id="periode">Universitas Negeri Malang</small></h1><div class="kanan"><span id="jam"></span><span id="identitas"></span><span id="sub-identitas"></span></div><button id="keluar" hidden>Keluar</button></div></header>
@@ -110,6 +111,7 @@ td.poin{background:var(--muda)}
 <script>
 /* ===== KONFIGURASI: isi dengan URL Web App (.../exec) dari Apps Script ===== */
 var API_URL = 'https://script.google.com/macros/s/AKfycbwbNWEfDSpk9Lj64mqjGBCvClj5m9QXqt8XKZ-HCgCvDtor0kOXphwiD3WlPt5rHd_X/exec';
+var GOOGLE_CLIENT_ID = '231269868443-r1rghtk3116sh6qrorjtg48m4mg9jifi.apps.googleusercontent.com';
 
 var JENIS = ['Soal tidak lengkap', 'Opsi tidak muncul', 'Kunci jawaban salah', 'Lainnya'];
 var MAKS_SOAL = 20, MAKS_FILE = 8;
@@ -125,6 +127,9 @@ var PESAN = {
   kode_jeda: 'Kode baru saja dikirim. Tunggu satu menit sebelum meminta lagi.', kode_terlalu_sering: 'Kode sudah terlalu sering diminta. Coba lagi satu jam lagi.',
   kuota_email: 'Batas pengiriman email hari ini sudah habis. Coba lagi besok atau hubungi dosen.', email_gagal: 'Email gagal dikirim. Coba lagi, atau hubungi dosen.',
   pin_beda: 'Kedua PIN belum sama.', login_salah: 'NIM, email, atau PIN salah. Jika belum pernah mendaftar, pilih "Pertama kali".',
+  google_token_tidak_valid: 'Gagal memverifikasi akun Google. Coba lagi atau masuk manual dengan NIM dan PIN.',
+  google_bukan_students: 'Gunakan akun Google @students.um.ac.id milik Anda sendiri, bukan akun Google lain.',
+  google_gagal: 'Tidak bisa menghubungi server Google. Coba lagi atau masuk manual dengan NIM dan PIN.',
   jumlah_soal: 'Jumlah soal bonus harus 1 sampai ' + MAKS_SOAL + '.', poin_tidak_valid: 'Poin harus angka 0 sampai 100, paling banyak dua angka di belakang koma, dan poin seharusnya lebih besar dari poin yang didapat.',
   komentar_kosong: 'Komentar wajib diisi untuk semua soal bonus.', komentar_panjang: 'Komentar maksimal 500 karakter.',
   gambar_kosong: 'Screenshot wajib dipilih untuk semua soal bonus.', gambar_besar: 'Ukuran gambar terlalu besar.', gambar_rusak: 'Gambar tidak bisa dibaca. Pilih file JPG atau PNG.',
@@ -251,7 +256,7 @@ var kakiLogin = '<p class="ket" style="text-align:center">Lupa PIN? Hubungi dose
 var kakiMasuk = '<p class="ket" style="text-align:center"><button class="tautan" id="k-dosen" style="margin-top:8px">Masuk sebagai dosen</button></p>';
 function pasangTab() {
   $('t-masuk').onclick = function () { layarMasuk(); };
-  $('t-daftar').onclick = function () { layarDaftar(); };
+  $('t-daftar').onclick = function () { calon.googleToken = null; calon.googleEmail = null; layarDaftar(); };      // klik manual tab "Pertama kali" selalu mulai bersih, bukan jalur Google
   $('k-dosen').onclick = layarMasukDosen;
 }
 function periodeInfo() { var p = unik(info.map(function (k) { return k.periode; })); return p.length === 1 ? p[0] : ''; }
@@ -259,6 +264,7 @@ function periodeInfo() { var p = unik(info.map(function (k) { return k.periode; 
 function layarMasuk(teks) {
   header(periodeInfo());
   tampil('<div class="card">' + tab('masuk') +
+    '<div id="g-masuk" style="margin:4px 0 14px"></div><p class="ket" style="text-align:center;margin:-6px 0 10px">atau masuk manual</p>' +
     '<div><label for="nim">NIM</label><input id="nim" inputmode="numeric" maxlength="12" autocomplete="off" value="' + esc(M.nim) + '"></div>' +
     '<div><label for="email">Gunakan email UM (@students.um.ac.id)</label><input id="email" type="email" autocomplete="off"></div>' + kolomPin('pin', 'PIN 4 digit') +
     '<p class="ket"><button class="tautan" id="lp-buka" type="button">Lupa PIN? Reset otomatis lewat email</button></p>' +
@@ -268,6 +274,7 @@ function layarMasuk(teks) {
     '<button class="utama penuh" id="lp-go" type="button" style="margin-top:8px">Reset PIN & masuk</button></div>' +
     '<div class="kotak merah" id="err" role="alert">' + esc(teks) + '</div><button class="utama penuh" id="go">Masuk</button></div>' + kakiMasuk, 'sempit');
   pasangTab(); pasangPin(); masukEnter('go');
+  pasangGoogle('g-masuk', googleMasuk);
   $('nim').oninput = hanyaNim;
   $('lp-pin').dataset.lagi = $('lp-pin2').dataset.lagi = 'cekPinLupa';
   ['lp-kode', 'lp-pin', 'lp-pin2'].forEach(function (id) { $(id).onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('lp-go').click(); } }; });
@@ -314,6 +321,47 @@ function layarMasuk(teks) {
   };
 }
 
+// Merender tombol resmi Google di dalam elemen idWadah; tangani(idToken) dipanggil setelah mahasiswa memilih akun Google.
+// Dicoba ulang sebentar kalau skrip accounts.google.com belum selesai dimuat (async/defer).
+function pasangGoogle(idWadah, tangani) {
+  var w = $(idWadah); if (!w) return;
+  if (typeof google === 'undefined' || !google.accounts) {
+    var n = (+w.dataset.coba || 0) + 1; w.dataset.coba = n;
+    if (n < 20) setTimeout(function () { pasangGoogle(idWadah, tangani); }, 300);
+    return;
+  }
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: function (resp) { tangani(resp.credential); } });
+  google.accounts.id.renderButton(w, { theme: 'outline', size: 'large', width: 300, text: 'signin_with', locale: 'id' });
+}
+// Dipanggil setelah mahasiswa memilih akun Google di layar login. Server memverifikasi token dan memberi tahu
+// apakah email ini sudah terikat ke akun (tinggal isi PIN) atau belum (lanjut ke alur "Pertama kali" tanpa kode email,
+// karena Google sudah membuktikan kepemilikan email).
+async function googleMasuk(idToken) {
+  galat('err');
+  var r = await kirim(null, { type: 'google_cek', token: idToken });
+  if (!r.ok) return galat('err', pesan(r));
+  if (r.ada) return layarMasukGoogle(idToken, r);
+  calon = { nim: '', nama: '', mk: calon.mk, periode: calon.periode, offering: calon.offering, googleToken: idToken, googleEmail: r.email };
+  layarDaftar();
+}
+function layarMasukGoogle(idToken, info, teks) {
+  header(periodeInfo());
+  tampil('<div class="card">' + tab('masuk') +
+    '<div class="kotak hijau">Masuk sebagai <b>' + esc(info.nama) + '</b> (' + esc(info.nim) + ') — email Google: ' + esc(info.email) + '.</div>' +
+    kolomPin('pin', 'PIN 4 digit') +
+    '<div class="kotak merah" id="err" role="alert">' + esc(teks) + '</div><button class="utama penuh" id="go">Masuk</button><button class="penuh" id="batal">Bukan saya / pakai cara lain</button></div>' + kakiMasuk, 'sempit');
+  pasangTab(); pasangPin(); masukEnter('go');
+  $('batal').onclick = function () { layarMasuk(); };
+  $('go').onclick = async function () {
+    galat('err');
+    var pin = $('pin').value;
+    if (pin.length !== 4) return galat('err', PESAN.pin_format);
+    var r = await kirim(this, { type: 'login', nim: info.nim, email: info.email, pin: pin });
+    if (!r.ok) return galat('err', pesan(r));
+    sesiMahasiswa(r.token, info.nim);
+  };
+}
+
 function layarDaftar(teks) {
   header(periodeInfo());
   if (!info.length) {
@@ -343,7 +391,7 @@ function layarDaftar(teks) {
   $('go').onclick = async function () {
     galat('err');
     var k = kelas();
-    calon = { nim: $('nim').value, nama: $('nama').value.trim(), mk: k && k.mk, periode: k && k.periode, offering: $('off').value };
+    calon = { nim: $('nim').value, nama: $('nama').value.trim(), mk: k && k.mk, periode: k && k.periode, offering: $('off').value, googleToken: calon.googleToken, googleEmail: calon.googleEmail };
     if (calon.nim.length !== 12 || !calon.nama || !k || !calon.offering) return galat('err', 'Lengkapi NIM 12 digit, nama, mata kuliah, dan offering.');
     var r = await kirim(this, Object.assign({ type: 'cek' }, calon));
     if (!r.ok) return galat('err', pesan(r));
@@ -352,10 +400,12 @@ function layarDaftar(teks) {
 }
 
 function layarAkun() {
+  var lewatGoogle = !!calon.googleToken;
   tampil('<div class="card">' + tab('daftar') +
     '<div class="kotak hijau">Data sesuai: <b>' + esc(calon.nama) + '</b>, ' + esc(calon.nim) + ', ' + esc(calon.mk) + ' offering ' + esc(calon.offering) + '.</div>' +
-    '<div><label for="email">Gunakan email UM (@students.um.ac.id)</label><input id="email" type="email" autocomplete="off"><button class="penuh" id="kirim-kode" style="margin-top:8px">Kirim kode</button></div>' +
-    '<div><label for="kode">Kode verifikasi 6 angka</label><input id="kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p class="ket" id="info-kode" role="status">Klik "Kirim kode", lalu buka email UM Anda.</p></div>' +
+    (lewatGoogle ? '<div class="kotak biru">Email sudah diverifikasi lewat Google: <b>' + esc(calon.googleEmail) + '</b>. Tidak perlu kode verifikasi lagi.</div>' :
+      '<div><label for="email">Gunakan email UM (@students.um.ac.id)</label><input id="email" type="email" autocomplete="off"><button class="penuh" id="kirim-kode" style="margin-top:8px">Kirim kode</button></div>' +
+      '<div><label for="kode">Kode verifikasi 6 angka</label><input id="kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p class="ket" id="info-kode" role="status">Klik "Kirim kode", lalu buka email UM Anda.</p></div>') +
     '<div><label for="wa">No. WhatsApp</label><input id="wa" type="tel" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="08xxxxxxxxxx"><p class="ket">Angka saja. Awalan 08 terisi otomatis.</p></div>' +
     kolomPin('pin', 'Buat PIN 4 digit') + kolomPin('pin2', 'Ulangi PIN') + '<p class="ket" id="info-pin" role="status">Ketik PIN yang sama sekali lagi.</p>' +
     '<div class="kotak merah" id="err" role="alert"></div><button class="utama penuh" id="go">Daftar dan masuk</button><button class="penuh" id="ubah">Ubah data</button></div>', 'sempit');
@@ -369,27 +419,33 @@ function layarAkun() {
     else if (v && v !== '0' && v.slice(0, 2) !== '08') v = '08' + v.replace(/^0/, '');
     this.value = v.slice(0, 15);
   };
-  $('kode').oninput = function () { this.value = this.value.replace(/\D/g, ''); };
-  $('kirim-kode').onclick = async function () {
-    galat('err');
-    var tombol = this, email = $('email').value.trim();
-    if (!email) return galat('err', 'Isi email UM Anda.');
-    var r = await kirim(tombol, Object.assign({ type: 'kirim_kode', email: email }, calon));
-    if (!r.ok) return galat('err', pesan(r));
-    $('info-kode').textContent = 'Kode dikirim ke ' + email + '. Berlaku 10 menit. Kalau belum masuk, periksa folder Spam.';
-    $('kode').focus();
-    var sisa = 60; tombol.disabled = true;
-    (function hitung() {
-      tombol.textContent = sisa ? 'Kirim lagi (' + sisa + ')' : 'Kirim lagi';
-      if (!sisa--) { tombol.disabled = false; return; }
-      if (tombol.isConnected) setTimeout(hitung, 1000);
-    })();
-  };
+  if (!lewatGoogle) {
+    $('kode').oninput = function () { this.value = this.value.replace(/\D/g, ''); };
+    $('kirim-kode').onclick = async function () {
+      galat('err');
+      var tombol = this, email = $('email').value.trim();
+      if (!email) return galat('err', 'Isi email UM Anda.');
+      var r = await kirim(tombol, Object.assign({ type: 'kirim_kode', email: email }, calon));
+      if (!r.ok) return galat('err', pesan(r));
+      $('info-kode').textContent = 'Kode dikirim ke ' + email + '. Berlaku 10 menit. Kalau belum masuk, periksa folder Spam.';
+      $('kode').focus();
+      var sisa = 60; tombol.disabled = true;
+      (function hitung() {
+        tombol.textContent = sisa ? 'Kirim lagi (' + sisa + ')' : 'Kirim lagi';
+        if (!sisa--) { tombol.disabled = false; return; }
+        if (tombol.isConnected) setTimeout(hitung, 1000);
+      })();
+    };
+  }
   $('go').onclick = async function () {
     galat('err');
-    var b = Object.assign({ type: 'daftar', email: $('email').value.trim(), kode: $('kode').value, hp: $('wa').value, pin: $('pin').value, pin2: $('pin2').value }, calon);
-    if (!b.email) return galat('err', 'Isi email UM Anda.');
-    if (b.kode.length !== 6) return galat('err', 'Masukkan 6 angka kode verifikasi yang dikirim ke email Anda.');
+    var b = lewatGoogle
+      ? Object.assign({ type: 'google_daftar', token: calon.googleToken, hp: $('wa').value, pin: $('pin').value, pin2: $('pin2').value }, calon)
+      : Object.assign({ type: 'daftar', email: $('email').value.trim(), kode: $('kode').value, hp: $('wa').value, pin: $('pin').value, pin2: $('pin2').value }, calon);
+    if (!lewatGoogle) {
+      if (!b.email) return galat('err', 'Isi email UM Anda.');
+      if (b.kode.length !== 6) return galat('err', 'Masukkan 6 angka kode verifikasi yang dikirim ke email Anda.');
+    }
     if (!/^08\d{8,13}$/.test(b.hp)) return galat('err', PESAN.hp_format);
     if (b.pin.length !== 4) return galat('err', PESAN.pin_format);
     if (b.pin !== b.pin2) return galat('err', PESAN.pin_beda);
