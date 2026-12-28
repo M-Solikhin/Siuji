@@ -150,11 +150,21 @@ var jamToast; function toast(t) { var e = $('toast'); e.textContent = t; e.hidde
 function perbesar(src) { $('besar').querySelector('img').src = src; $('besar').showModal(); }
 $('besar').onclick = function (e) { if (e.target.tagName !== 'IMG') this.close(); };
 
-async function api(body) {
+async function sekaliApi(body) {
   try {
     var res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     return await res.json();
   } catch (e) { return { ok: false, reason: 'jaringan' }; }
+}
+// "server_sibuk" berarti kunci tulis sheet sedang dipegang permintaan lain (mis. mahasiswa lain menyimpan di saat bersamaan) — bukan
+// galat sungguhan, jadi dicoba lagi otomatis beberapa kali dengan jeda singkat sebelum menyerah, supaya pengguna tidak perlu klik ulang sendiri.
+async function api(body) {
+  for (var i = 0; i < 5; i++) {
+    var r = await sekaliApi(body);
+    if (!(r && r.ok === false && r.reason === 'server_sibuk')) return r;
+    await new Promise(function (res) { setTimeout(res, 1500 + i * 1500); });
+  }
+  return r;
 }
 // Menonaktifkan tombol selama permintaan berjalan supaya tidak terkirim dua kali.
 async function kirim(tombol, body) {
