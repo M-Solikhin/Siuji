@@ -854,10 +854,10 @@ function panelVerifikasi() {
   if (!D.e) { var k = Object.values(D.kelas)[0]; D.e = { mk: k ? k.mk : '', off: k ? k.off : '', kat: '' }; }
   gambarDaftar(); gambarExport();
 }
-// Urut bertingkat: D.urut = [{k, turun}, ...] (k kosong di tingkat 0 berarti urutan alami/waktu masuk). Klik header kolom selalu mengganti jadi urut satu tingkat saja; dropdown "lalu menurut" menambah tingkat berikutnya.
+// Urut bertingkat: D.urut = [{k, turun}, ...] (k kosong di tingkat 0 berarti urutan alami/waktu masuk). Klik header kolom selalu mengganti jadi urut satu tingkat saja; dropdown "lalu menurut" menambah tingkat berikutnya, sampai sebanyak kolom yang ada.
 function tingkatUrutHtml() {
   var n = D.urut.length;
-  if (n < 3 && D.urut[n - 1].k) n++;      // tampilkan satu dropdown kosong tambahan untuk menambah tingkat baru, maks 3 tingkat
+  if (n < KOLOM.length && D.urut[n - 1].k) n++;      // tampilkan satu dropdown kosong tambahan untuk menambah tingkat baru, selama masih ada kolom yang belum dipakai
   var h = '';
   for (var i = 0; i < n; i++) {
     var dipakai = D.urut.slice(0, i).map(function (u) { return u.k; }).filter(Boolean);
