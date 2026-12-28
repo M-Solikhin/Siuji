@@ -136,6 +136,10 @@ var PESAN = {
   data_berubah: 'Data ini baru saja berubah. Muat ulang data lalu periksa lagi.', bukan_kelas_anda: 'Anda tidak terdaftar di kelas ini.',
   password_salah: 'Password salah.', password_pendek: 'Password baru minimal 8 karakter.', belum_diatur: 'Password dosen belum diatur di Script Properties (sanggah_admin_pwd).',
   email_belum_diatur: 'Reset password lewat email belum diatur. Hubungi pengelola aplikasi untuk mengisi Script Properties (sanggah_admin_email).',
+  dosen_tidak_terdaftar: 'Akun Google ini belum terdaftar sebagai dosen. Hubungi admin untuk ditambahkan, atau masuk dengan password bersama.',
+  bukan_superadmin: 'Hanya admin utama yang bisa mengelola daftar dosen.',
+  mk_milik_dosen_lain: 'Mata kuliah ini sudah dibuka oleh dosen lain.',
+  tidak_bisa_hapus_diri: 'Tidak bisa menghapus akun sendiri dari daftar dosen.',
   tunggu: 'Terlalu banyak PIN salah. Pakai "Lupa PIN?" atau tunggu (detik):',
   soal_terkunci: 'Soal ini sudah diputuskan dosen, jadi tidak bisa diubah atau dihapus lagi. Tambahkan soal baru kalau ingin mengajukan ulang.',
   belum_diputuskan: 'Soal ini belum diputuskan dosen.', sudah_direspons: 'Anda sudah menanggapi soal ini. Muat ulang halaman.',
@@ -343,6 +347,15 @@ async function googleMasuk(idToken) {
   if (r.ada) return layarMasukGoogle(idToken, r);
   calon = { nim: '', nama: '', mk: calon.mk, periode: calon.periode, offering: calon.offering, googleToken: idToken, googleEmail: r.email };
   layarDaftar();
+}
+// Dosen login lewat Google: email dicocokkan ke sheet Dosen yang dikelola superadmin (bukan domain @students.um.ac.id
+// seperti mahasiswa). Dosen yang belum didaftarkan superadmin ditolak dengan pesan yang jelas.
+async function googleMasukDosen(idToken) {
+  galat('err');
+  var r = await kirim(null, { type: 'admin_google_login', token: idToken });
+  if (!r.ok) return galat('err', pesan(r));
+  D = { token: r.token, tab: 'verifikasi', f: { mk: '', off: '', kat: '', ta: '' }, urut: [{ k: '', turun: false }], pilih: null, sorot: {}, anchor: null, keputusan: {}, gambar: {}, e: null, eSorot: {}, eAnchor: null, file: [], tutup: {}, form: null, ulang: null };
+  if (await muatDosen()) layarDosen();
 }
 function layarMasukGoogle(idToken, info, teks) {
   header(periodeInfo());
@@ -883,7 +896,9 @@ document.addEventListener('keydown', function (e) {
 var D = null;
 function layarMasukDosen(teks) {
   header();
-  tampil('<div class="card"><h2>Login dosen</h2>' + kolomSandi('pwd', 'Password', 'current-password') +
+  tampil('<div class="card"><h2>Login dosen</h2>' +
+    '<div id="g-masuk-dosen" style="margin:4px 0 14px"></div><p class="ket" style="text-align:center;margin:-6px 0 10px">atau masuk dengan password bersama</p>' +
+    kolomSandi('pwd', 'Password', 'current-password') +
     '<p class="ket"><button class="tautan" id="lp-buka" type="button">Lupa password? Reset otomatis lewat email</button></p>' +
     '<div id="w-lupa" hidden><div><button class="penuh" id="lp-kirim-kode" type="button">Kirim kode reset ke email dosen</button></div>' +
     '<div><label for="lp-kode">Kode reset 6 angka</label><input id="lp-kode" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><p class="ket" id="lp-info" role="status">Klik tombol di atas, lalu buka email yang sudah diatur sebagai email dosen.</p></div>' +
@@ -891,6 +906,7 @@ function layarMasukDosen(teks) {
     '<button class="utama penuh" id="lp-go" type="button" style="margin-top:8px">Reset password & masuk</button></div>' +
     '<div class="kotak merah" id="err" role="alert">' + esc(typeof teks === 'string' ? teks : '') + '</div><div class="row"><button class="utama" id="go">Masuk</button><button id="balik">Kembali</button></div></div>', 'sempit');
   masukEnter('go'); pasangMata();
+  pasangGoogle('g-masuk-dosen', googleMasukDosen);
   $('lp-buka').onclick = function () { $('w-lupa').hidden = !$('w-lupa').hidden; };
   $('lp-kode').oninput = function () { this.value = this.value.replace(/\D/g, ''); };
   ['lp-kode', 'lp-pwd'].forEach(function (id) { $(id).onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('lp-go').click(); } }; });
@@ -950,8 +966,10 @@ function kodeTA(periode) {
   return thn[0].slice(-2) + thn[1].slice(-2) + '-' + ({ Gasal: 1, Genap: 2, Pendek: 3 }[b[0]] || '?');
 }
 function layarDosen() {
-  header('', 'Dosen');
-  tampil('<div class="row">' + [['verifikasi', 'Verifikasi dan export'], ['masa', 'Buka masa sanggah'], ['akun', 'PIN dan password']].map(function (t) {
+  header('', D.data.nama ? 'Dosen (' + D.data.nama + ')' : 'Dosen');
+  var tab = [['verifikasi', 'Verifikasi dan export'], ['masa', 'Buka masa sanggah'], ['akun', 'PIN dan password']];
+  if (D.data.superadmin) tab.push(['dosen', 'Kelola dosen']);
+  tampil('<div class="row">' + tab.map(function (t) {
     return '<button data-tab="' + t[0] + '" class="' + (D.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>';
   }).join('') + '<button id="segar" style="margin-left:auto">Muat ulang data</button></div><div id="panel" style="display:flex;flex-direction:column;gap:16px"></div>', 'lebar');
   isi.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { D.tab = this.dataset.tab; layarDosen(); }; });
@@ -960,7 +978,7 @@ function layarDosen() {
     this.disabled = true; D.keputusan = {}; D.gambar = {};
     if (await muatDosen()) { layarDosen(); toast('Data sudah dimuat ulang.'); }
   };
-  ({ verifikasi: panelVerifikasi, masa: panelMasa, akun: panelAkun })[D.tab]();
+  ({ verifikasi: panelVerifikasi, masa: panelMasa, akun: panelAkun, dosen: panelDosen })[D.tab]();
 }
 
 /* ===== Dosen: verifikasi ===== */
@@ -1455,6 +1473,47 @@ function panelAkun() {
     if (!r.ok) return galat('g-err', pesan(r));
     panelAkun(); toast('Password sudah diganti.');
   };
+}
+
+/* ===== Superadmin: kelola daftar dosen ===== */
+function panelDosen() {
+  $('panel').innerHTML = '<div class="card"><h2>Tambah dosen</h2><p class="ket">Dosen yang ditambahkan bisa login lewat tombol Google di layar login dosen, tanpa perlu tahu password bersama. Hanya dosen "Admin utama" yang bisa melihat/mengelola semua mata kuliah; dosen biasa hanya mengelola mata kuliah yang dia buka sendiri.</p>' +
+    '<div class="row"><input id="dn-nama" aria-label="Nama" placeholder="Nama" style="flex:1"><input id="dn-nip" aria-label="NIP" placeholder="NIP (opsional)" style="flex:1"></div>' +
+    '<div class="row"><input id="dn-email" aria-label="Email" placeholder="Email Google" type="email" style="flex:1">' +
+    '<select id="dn-role"><option value="dosen">Dosen biasa</option><option value="superadmin">Admin utama</option></select>' +
+    '<button id="dn-go">Tambah</button></div><div class="kotak merah" id="dn-err" role="alert"></div></div>' +
+    '<div class="card"><h2>Daftar dosen</h2><div id="dn-daftar"><p class="ket">Memuat...</p></div></div>';
+  $('dn-go').onclick = async function () {
+    galat('dn-err');
+    var nama = $('dn-nama').value.trim(), email = $('dn-email').value.trim();
+    if (!nama || !email) return galat('dn-err', 'Nama dan email wajib diisi.');
+    var r = await aksiDosen(this, { type: 'admin_dosen_tambah', nama: nama, nip: $('dn-nip').value.trim(), email: email, role: $('dn-role').value });
+    if (!r) return;
+    if (!r.ok) return galat('dn-err', pesan(r));
+    $('dn-nama').value = ''; $('dn-nip').value = ''; $('dn-email').value = ''; $('dn-role').value = 'dosen';
+    toast('Dosen ditambahkan.'); muatDaftarDosen();
+  };
+  muatDaftarDosen();
+}
+async function muatDaftarDosen() {
+  var r = await aksiDosen(null, { type: 'admin_dosen_daftar' });
+  if (!r) return;
+  if (!r.ok) { $('dn-daftar').innerHTML = '<p class="kotak merah">' + esc(pesan(r)) + '</p>'; return; }
+  if (!r.dosen.length) { $('dn-daftar').innerHTML = '<p class="ket">Belum ada dosen yang ditambahkan.</p>'; return; }
+  $('dn-daftar').innerHTML = '<div class="tbl"><table class="pilih-baris-tbl"><thead><tr><th>Nama</th><th>NIP</th><th>Email</th><th>Peran</th><th></th></tr></thead><tbody>' +
+    r.dosen.map(function (x) {
+      return '<tr><td>' + esc(x.nama) + '</td><td>' + esc(x.nip) + '</td><td>' + esc(x.email) + '</td><td>' + (x.role === 'superadmin' ? 'Admin utama' : 'Dosen biasa') + '</td>' +
+        '<td><button class="tautan dn-hapus" data-email="' + esc(x.email) + '" type="button">Hapus</button></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  isi.querySelectorAll('.dn-hapus').forEach(function (b) {
+    b.onclick = async function () {
+      if (!confirm('Hapus ' + this.dataset.email + ' dari daftar dosen?')) return;
+      var r = await aksiDosen(this, { type: 'admin_dosen_hapus', email: this.dataset.email });
+      if (!r) return;
+      if (!r.ok) return toast(pesan(r));
+      toast('Dosen dihapus.'); muatDaftarDosen();
+    };
+  });
 }
 
 awal();
